@@ -36,6 +36,11 @@
   --color-copper: var(--copper);
   --color-surface: var(--surface);
   --color-beige: var(--beige);
+  --color-warning: var(--warning);
+  --color-warning-border: var(--warning-border);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-lightbox: var(--lightbox);
+  --color-lightbox-foreground: var(--lightbox-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -80,6 +85,11 @@
 
 :root {
   --radius: 0.5rem;
+  --warning: oklch(0.962 0.059 95.617);
+  --warning-border: oklch(0.924 0.12 95.746);
+  --warning-foreground: oklch(0.414 0.112 45.904);
+  --lightbox: oklch(0.145 0 0 / 95%);
+  --lightbox-foreground: oklch(1 0 0);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -121,6 +131,9 @@
 
 .dark {
   color-scheme: dark;
+  --warning: oklch(0.32 0.06 80);
+  --warning-border: oklch(0.5 0.09 80);
+  --warning-foreground: oklch(0.93 0.08 90);
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
   --card: oklch(0.208 0.042 265.755);
@@ -167,7 +180,7 @@
   }
   h1, h2, h3, h4 {
     font-weight: 700;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
   }
 }
 

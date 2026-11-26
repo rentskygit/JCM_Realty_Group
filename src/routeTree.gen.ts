@@ -18,7 +18,9 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as ApartmentsIndexRouteImport } from './routes/apartments.index'
 import { Route as ApartmentsSlugRouteImport } from './routes/apartments.$slug'
+import { Route as AuthenticatedAdminPropertiesIdEditRouteImport } from './routes/_authenticated/admin.properties.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,11 +66,22 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApartmentsIndexRoute = ApartmentsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ApartmentsRoute,
+} as any)
 const ApartmentsSlugRoute = ApartmentsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
   getParentRoute: () => ApartmentsRoute,
 } as any)
+const AuthenticatedAdminPropertiesIdEditRoute =
+  AuthenticatedAdminPropertiesIdEditRouteImport.update({
+    id: '/admin/properties/$id/edit',
+    path: '/admin/properties/$id/edit',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -80,10 +93,11 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
+  '/apartments/': typeof ApartmentsIndexRoute
+  '/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/apartments': typeof ApartmentsRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
@@ -91,6 +105,8 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
+  '/apartments': typeof ApartmentsIndexRoute
+  '/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -104,6 +120,8 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
+  '/apartments/': typeof ApartmentsIndexRoute
+  '/_authenticated/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -117,10 +135,11 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/profile'
     | '/apartments/$slug'
+    | '/apartments/'
+    | '/admin/properties/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/apartments'
     | '/forgot-password'
     | '/login'
     | '/register'
@@ -128,6 +147,8 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/profile'
     | '/apartments/$slug'
+    | '/apartments'
+    | '/admin/properties/$id/edit'
   id:
     | '__root__'
     | '/'
@@ -140,6 +161,8 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/profile'
     | '/apartments/$slug'
+    | '/apartments/'
+    | '/_authenticated/admin/properties/$id/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -217,6 +240,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/apartments/': {
+      id: '/apartments/'
+      path: '/'
+      fullPath: '/apartments/'
+      preLoaderRoute: typeof ApartmentsIndexRouteImport
+      parentRoute: typeof ApartmentsRoute
+    }
     '/apartments/$slug': {
       id: '/apartments/$slug'
       path: '/$slug'
@@ -224,17 +254,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApartmentsSlugRouteImport
       parentRoute: typeof ApartmentsRoute
     }
+    '/_authenticated/admin/properties/$id/edit': {
+      id: '/_authenticated/admin/properties/$id/edit'
+      path: '/admin/properties/$id/edit'
+      fullPath: '/admin/properties/$id/edit'
+      preLoaderRoute: typeof AuthenticatedAdminPropertiesIdEditRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedAdminPropertiesIdEditRoute: typeof AuthenticatedAdminPropertiesIdEditRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedAdminPropertiesIdEditRoute:
+    AuthenticatedAdminPropertiesIdEditRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -242,10 +282,12 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface ApartmentsRouteChildren {
   ApartmentsSlugRoute: typeof ApartmentsSlugRoute
+  ApartmentsIndexRoute: typeof ApartmentsIndexRoute
 }
 
 const ApartmentsRouteChildren: ApartmentsRouteChildren = {
   ApartmentsSlugRoute: ApartmentsSlugRoute,
+  ApartmentsIndexRoute: ApartmentsIndexRoute,
 }
 
 const ApartmentsRouteWithChildren = ApartmentsRoute._addFileChildren(

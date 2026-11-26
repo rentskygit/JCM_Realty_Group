@@ -21,10 +21,10 @@ export type CategoryCount = { id: string; name: string; slug: string; count: num
 
 const IMAGE_BUCKET = "property-images";
 
-export function resolveImageUrl(path: string | null | undefined): string | null {
+export function resolveImageUrl(path: string | null | undefined, bucket = IMAGE_BUCKET): string | null {
   if (!path) return null;
   if (/^https?:\/\//.test(path)) return path;
-  return supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
 export async function fetchActiveApartments(): Promise<ApartmentCard[]> {
