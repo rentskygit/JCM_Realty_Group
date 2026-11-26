@@ -7,6 +7,13 @@ import type { Database } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+async function readProfile(id: string) {
+  const [details, roles] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", id).single(),
+    supabase.from("user_roles").select("role").eq("user_id", id),
+  ]);
+  return { data: details.data ? { ...details.data, role: roles.data?.map((r) => r.role).join(", ") || "client" } : null, error: details.error || roles.error };
+}
 type AuthState = { user: User | null; profile: Profile | null; loading: boolean; signOut: () => Promise<void>; refreshProfile: () => Promise<void> };
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -20,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function refreshProfile() {
     const { data: { user: current } } = await supabase.auth.getUser();
     if (!current) return;
-    const { data, error } = await supabase.from("profiles").select("*").eq("id", current.id).single();
+    const { data, error } = await readProfile(current.id);
     if (error) { toast.error("Couldn't load your profile"); return; }
     setProfile(data);
   }
@@ -33,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!alive || v !== version) return;
       setUser(current);
       if (current) {
-        const { data, error } = await supabase.from("profiles").select("*").eq("id", current.id).single();
+        const { data, error } = await readProfile(current.id);
         if (!alive || v !== version) return;
         setProfile(data);
         if (error) toast.error("Couldn't load your profile");

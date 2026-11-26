@@ -32,3 +32,4 @@ use the editor.
 - Use one root AuthProvider for verified user state, profile reads, and session notifications; this avoids competing auth listeners.
 - Protected account pages live under a client-only pathless authenticated layout using getUser in beforeLoad; browser sessions cannot be read during SSR.
 - Keep TanStack Router for all navigation; the template does not support a second routing framework.
+- Treat user_roles as the permission source; legacy profile roles are compatibility data, not authorization authority.
