@@ -33,6 +33,19 @@ describe("category management", () => {
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ data: { id: null, values: { name: "One bedroom", icon: "bi-house", description: "", sort_order: 0, is_active: true } } }));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/admin/categories" }));
   });
+  it("saves the icon chosen in the picker", async () => {
+    mount(<CategoryForm id={null} />);
+    fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "One bedroom" } });
+    fireEvent.click(screen.getByLabelText("Icon"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Search icons" }), { target: { value: "key" } });
+    fireEvent.click(screen.getByRole("button", { name: "key fill" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith({ data: { id: null, values: { name: "One bedroom", icon: "bi-key-fill", description: "", sort_order: 0, is_active: true } } }));
+  });
+  it("shows the category icon glyph in the list", () => {
+    const { container } = mount(<CategoriesList />);
+    expect(container.querySelector("i.bi.bi-house.text-xl")).not.toBeNull();
+  });
   it("rejects an empty name without saving", async () => {
     mount(<CategoryForm id={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Save category" }));

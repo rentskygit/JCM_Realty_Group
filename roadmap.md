@@ -1,4 +1,5 @@
 # Roadmap
+- [x] IconPicker wired into the category form and list: picker replaces the icon text field, list and /apartments pills render the saved glyph; 96 tests and browser checks at 1280/390 confirm icons, trigger styling, and no overflow
 - [x] Reusable searchable IconPicker with all/property scopes, selection, outside/Escape dismissal; six tests and isolated tablet/mobile checks verify all 162 CDN glyphs and interaction behavior
 - [x] Category list with joined property counts, shared new/edit form, guarded saves, confirmed deletion, and protected nested routes
 - [x] Category validation and interaction tests, protected URL checks, existing count/foreign-key checks, and isolated desktop/mobile create-edit-delete flows

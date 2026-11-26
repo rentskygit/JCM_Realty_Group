@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { fetchActiveApartments, fetchCategories, formatRent, type ApartmentCard } from "@/lib/properties";
+import { bootstrapIconClass } from "@/lib/icon-picker";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/apartments/")({
   head: () => ({
@@ -43,8 +45,6 @@ function ApartmentsPage() {
   }, [apts.data, q, cat]);
 
   const loading = apts.isLoading || cats.isLoading;
-  const pill = (active: boolean) =>
-    `whitespace-nowrap rounded-md border px-3 py-1.5 text-sm transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -64,20 +64,11 @@ function ApartmentsPage() {
               <i className="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search address, city or ZIP" className="h-10 pl-9" />
             </div>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto">
-              {loading ? (
-                Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8 w-24" />)
-              ) : (
-                <>
-                  <button className={pill(cat === null)} onClick={() => setCat(null)}>All ({apts.data?.length ?? 0})</button>
-                  {cats.data?.map((c) => (
-                    <button key={c.id} className={pill(cat === c.id)} onClick={() => setCat(c.id)}>
-                      {c.name} ({counts.get(c.id) ?? 0})
-                    </button>
-                  ))}
-                </>
-              )}
-            </div>
+            {loading ? (
+              <div className="no-scrollbar flex gap-2 overflow-x-auto">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8 w-24" />)}</div>
+            ) : (
+              <CategoryPills categories={cats.data ?? []} counts={counts} total={apts.data?.length ?? 0} active={cat} onSelect={setCat} />
+            )}
           </div>
 
           {apts.error ? (
@@ -105,6 +96,29 @@ function ApartmentsPage() {
         </div>
       </main>
       <SiteFooter />
+    </div>
+  );
+}
+
+export type PillCategory = { id: string; name: string; icon: string | null };
+
+export function CategoryPills({ categories, counts, total, active, onSelect }: {
+  categories: PillCategory[];
+  counts: Map<string, number>;
+  total: number;
+  active: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  const pill = (isActive: boolean) =>
+    `whitespace-nowrap rounded-md border px-3 py-1.5 text-sm transition-colors ${isActive ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`;
+  return (
+    <div className="no-scrollbar flex gap-2 overflow-x-auto">
+      <button className={pill(active === null)} onClick={() => onSelect(null)}>All ({total})</button>
+      {categories.map((c) => (
+        <button key={c.id} className={pill(active === c.id)} onClick={() => onSelect(c.id)}>
+          <i aria-hidden="true" className={cn("bi mr-1", bootstrapIconClass(c.icon || "bi-house"))} />{c.name} ({counts.get(c.id) ?? 0})
+        </button>
+      ))}
     </div>
   );
 }

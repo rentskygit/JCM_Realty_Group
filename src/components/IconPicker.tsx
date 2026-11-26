@@ -10,9 +10,10 @@ export interface IconPickerProps {
   onChange: (icon: string) => void;
   scope?: "all" | "property";
   placeholder?: string;
+  id?: string;
 }
 
-export function IconPicker({ value, onChange, scope = "all", placeholder = "Select an icon" }: IconPickerProps) {
+export function IconPicker({ value, onChange, scope = "all", placeholder = "Select an icon", id }: IconPickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const container = useRef<HTMLDivElement>(null);
@@ -45,12 +46,12 @@ export function IconPicker({ value, onChange, scope = "all", placeholder = "Sele
     <div ref={container} className="relative w-full min-w-0" onBlur={(event) => {
       if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }}>
-      <Button ref={trigger} type="button" variant="outline" className="w-full justify-between hover:bg-surface hover:text-foreground"
+      <Button ref={trigger} id={id} type="button" variant="ghost" className="h-auto w-full justify-between gap-2 rounded-lg border border-field-border bg-background p-3 hover:border-copper hover:bg-surface hover:text-foreground"
         aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined}
         onClick={() => { setSearch(""); setOpen(!open); }}>
         <span className="flex min-w-0 items-center gap-2">
           {value && <i aria-hidden="true" className={cn("bi shrink-0 text-lg", bootstrapIconClass(value))} />}
-          <span className="truncate">{value ? iconName(value) : placeholder}</span>
+          <span className={cn("truncate", value ? "font-mono text-xs" : "text-sm text-muted-foreground")}>{value || placeholder}</span>
         </span>
         <ChevronDown aria-hidden="true" className="shrink-0 text-muted-foreground" />
       </Button>

@@ -67,7 +67,7 @@ export async function fetchActiveApartments(): Promise<ApartmentCard[]> {
 export async function fetchCategories() {
   const { data, error } = await supabase
     .from("property_categories")
-    .select("id, name, slug")
+    .select("id, name, slug, icon")
     .eq("is_active", true)
     .order("sort_order");
   if (error) throw error;
