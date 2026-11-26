@@ -1,0 +1,723 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  public: {
+    Tables: {
+      applications: {
+        Row: {
+          created_at: string | null
+          data: Json
+          id: string
+          submitted_at: string | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          data?: Json
+          id?: string
+          submitted_at?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          data?: Json
+          id?: string
+          submitted_at?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          assigned_adviser_id: string | null
+          can_view_all_showings: boolean | null
+          created_at: string | null
+          email: string | null
+          id: string
+          is_super_admin: boolean | null
+          name: string | null
+          phone: string | null
+          property_of_interest_id: string | null
+          role: string
+          updated_at: string | null
+        }
+        Insert: {
+          assigned_adviser_id?: string | null
+          can_view_all_showings?: boolean | null
+          created_at?: string | null
+          email?: string | null
+          id: string
+          is_super_admin?: boolean | null
+          name?: string | null
+          phone?: string | null
+          property_of_interest_id?: string | null
+          role?: string
+          updated_at?: string | null
+        }
+        Update: {
+          assigned_adviser_id?: string | null
+          can_view_all_showings?: boolean | null
+          created_at?: string | null
+          email?: string | null
+          id?: string
+          is_super_admin?: boolean | null
+          name?: string | null
+          phone?: string | null
+          property_of_interest_id?: string | null
+          role?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_assigned_adviser_id_fkey"
+            columns: ["assigned_adviser_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      properties: {
+        Row: {
+          address: string
+          allow_cats: boolean | null
+          allow_eviction_older_than_5_years: boolean | null
+          allow_large_dogs: boolean | null
+          allow_small_dogs: boolean | null
+          available_date: string | null
+          bathrooms: string | null
+          category_id: string | null
+          city: string | null
+          cooling_system_id: string | null
+          created_at: string | null
+          deposit: number | null
+          description: string | null
+          heating_system_id: string | null
+          id: string
+          income_to_rent_ratio: number | null
+          internal_restrictions: string | null
+          latitude: number | null
+          laundry_id: string | null
+          lease_term_id: string | null
+          longitude: number | null
+          max_pets: number | null
+          parking_spot: string | null
+          parking_type_id: string | null
+          pet_friendly: boolean | null
+          rent: number | null
+          restrictions: string | null
+          slug: string
+          small_dog_max_weight: number | null
+          square_feet: number | null
+          state: string | null
+          status: string
+          unit_type: string
+          updated_at: string | null
+          views_count: number | null
+          virtual_tour_url: string | null
+          zip_code: string
+        }
+        Insert: {
+          address: string
+          allow_cats?: boolean | null
+          allow_eviction_older_than_5_years?: boolean | null
+          allow_large_dogs?: boolean | null
+          allow_small_dogs?: boolean | null
+          available_date?: string | null
+          bathrooms?: string | null
+          category_id?: string | null
+          city?: string | null
+          cooling_system_id?: string | null
+          created_at?: string | null
+          deposit?: number | null
+          description?: string | null
+          heating_system_id?: string | null
+          id?: string
+          income_to_rent_ratio?: number | null
+          internal_restrictions?: string | null
+          latitude?: number | null
+          laundry_id?: string | null
+          lease_term_id?: string | null
+          longitude?: number | null
+          max_pets?: number | null
+          parking_spot?: string | null
+          parking_type_id?: string | null
+          pet_friendly?: boolean | null
+          rent?: number | null
+          restrictions?: string | null
+          slug: string
+          small_dog_max_weight?: number | null
+          square_feet?: number | null
+          state?: string | null
+          status?: string
+          unit_type: string
+          updated_at?: string | null
+          views_count?: number | null
+          virtual_tour_url?: string | null
+          zip_code: string
+        }
+        Update: {
+          address?: string
+          allow_cats?: boolean | null
+          allow_eviction_older_than_5_years?: boolean | null
+          allow_large_dogs?: boolean | null
+          allow_small_dogs?: boolean | null
+          available_date?: string | null
+          bathrooms?: string | null
+          category_id?: string | null
+          city?: string | null
+          cooling_system_id?: string | null
+          created_at?: string | null
+          deposit?: number | null
+          description?: string | null
+          heating_system_id?: string | null
+          id?: string
+          income_to_rent_ratio?: number | null
+          internal_restrictions?: string | null
+          latitude?: number | null
+          laundry_id?: string | null
+          lease_term_id?: string | null
+          longitude?: number | null
+          max_pets?: number | null
+          parking_spot?: string | null
+          parking_type_id?: string | null
+          pet_friendly?: boolean | null
+          rent?: number | null
+          restrictions?: string | null
+          slug?: string
+          small_dog_max_weight?: number | null
+          square_feet?: number | null
+          state?: string | null
+          status?: string
+          unit_type?: string
+          updated_at?: string | null
+          views_count?: number | null
+          virtual_tour_url?: string | null
+          zip_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "properties_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "property_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "properties_cooling_system_id_fkey"
+            columns: ["cooling_system_id"]
+            isOneToOne: false
+            referencedRelation: "property_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "properties_heating_system_id_fkey"
+            columns: ["heating_system_id"]
+            isOneToOne: false
+            referencedRelation: "property_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "properties_laundry_id_fkey"
+            columns: ["laundry_id"]
+            isOneToOne: false
+            referencedRelation: "property_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "properties_lease_term_id_fkey"
+            columns: ["lease_term_id"]
+            isOneToOne: false
+            referencedRelation: "property_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "properties_parking_type_id_fkey"
+            columns: ["parking_type_id"]
+            isOneToOne: false
+            referencedRelation: "property_options"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_amenities: {
+        Row: {
+          option_id: string
+          property_id: string
+        }
+        Insert: {
+          option_id: string
+          property_id: string
+        }
+        Update: {
+          option_id?: string
+          property_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_amenities_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "property_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_amenities_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_categories: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          icon: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          slug: string
+          sort_order: number | null
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          icon?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          slug: string
+          sort_order?: number | null
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          icon?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          slug?: string
+          sort_order?: number | null
+        }
+        Relationships: []
+      }
+      property_images: {
+        Row: {
+          created_at: string | null
+          id: string
+          image_path: string
+          is_primary: boolean | null
+          property_id: string
+          sort_order: number | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          image_path: string
+          is_primary?: boolean | null
+          property_id: string
+          sort_order?: number | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          image_path?: string
+          is_primary?: boolean | null
+          property_id?: string
+          sort_order?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_images_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_options: {
+        Row: {
+          created_at: string | null
+          group_name: string
+          icon: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          slug: string
+          sort_order: number | null
+        }
+        Insert: {
+          created_at?: string | null
+          group_name: string
+          icon?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          slug: string
+          sort_order?: number | null
+        }
+        Update: {
+          created_at?: string | null
+          group_name?: string
+          icon?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          slug?: string
+          sort_order?: number | null
+        }
+        Relationships: []
+      }
+      property_utilities: {
+        Row: {
+          option_id: string
+          property_id: string
+        }
+        Insert: {
+          option_id: string
+          property_id: string
+        }
+        Update: {
+          option_id?: string
+          property_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_utilities_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "property_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_utilities_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_videos: {
+        Row: {
+          created_at: string | null
+          id: string
+          property_id: string
+          sort_order: number | null
+          title: string | null
+          video_path: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          property_id: string
+          sort_order?: number | null
+          title?: string | null
+          video_path: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          property_id?: string
+          sort_order?: number | null
+          title?: string | null
+          video_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_videos_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_views: {
+        Row: {
+          id: string
+          ip_address: string | null
+          property_id: string
+          user_agent: string | null
+          user_id: string | null
+          viewed_at: string | null
+        }
+        Insert: {
+          id?: string
+          ip_address?: string | null
+          property_id: string
+          user_agent?: string | null
+          user_id?: string | null
+          viewed_at?: string | null
+        }
+        Update: {
+          id?: string
+          ip_address?: string | null
+          property_id?: string
+          user_agent?: string | null
+          user_id?: string | null
+          viewed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_views_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_views_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      qualifications: {
+        Row: {
+          created_at: string | null
+          data: Json
+          id: string
+          submitted_at: string | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          data?: Json
+          id?: string
+          submitted_at?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          data?: Json
+          id?: string
+          submitted_at?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qualifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      showings: {
+        Row: {
+          created_at: string | null
+          id: string
+          notes: string | null
+          property_id: string
+          showing_date: string
+          showing_time: string
+          status: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          notes?: string | null
+          property_id: string
+          showing_date: string
+          showing_time: string
+          status?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          notes?: string | null
+          property_id?: string
+          showing_date?: string
+          showing_time?: string
+          status?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "showings_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "showings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
