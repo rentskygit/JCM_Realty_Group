@@ -38,3 +38,4 @@ use the editor.
 - Public apartment details use a server-function projection and Query loader; internal notes use column restrictions and a separate server-verified administrator fetch to prevent public disclosure.
 - Apartment listing content lives in an index leaf beneath an Outlet-only layout so detail routes mount without pathname checks.
 - New and edit property routes share a form and Zod schema; server validation and a service-role-only transactional RPC save the property and relation sets together to prevent partial updates, after the shared administrator middleware verifies the caller.
+- Role-check RPCs reveal only the caller's own roles (or trusted service-role checks); public listing metadata follows active-listing visibility, while media enumeration is administrator-only so public photo links still work without exposing the file inventory.

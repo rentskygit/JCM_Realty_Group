@@ -1,6 +1,6 @@
 # Roadmap
-- [ ] Fix only selected security findings: role privacy, property metadata visibility, view attribution, and media listing
-- [ ] Verify selected security fixes and update their scan statuses
+- [x] Fix only selected security findings: role privacy, property metadata visibility, view attribution, and media listing
+- [x] Verify selected security fixes with read-only database checks, public browsing/media checks, 34 existing tests, and rescan; mark 12 selected findings fixed
 - [ ] Enable leaked-password protection — blocked: external Supabase authentication setting requires its dashboard
 - [x] Shared new/edit property form, validation, dropdowns, and secure transactional saving (no image uploads); controlled form tests and anonymous route checks pass
 - [ ] Verify signed-in property creation/editing and desktop/mobile form appearance — blocked: user-managed authentication cannot supply an administrator test session
