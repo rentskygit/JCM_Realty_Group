@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Apartment details, image lightbox, showing CTA, and secure administrator extras
 - [x] Home + Apartments pages
 - [x] Fix database access-rule error (apartments load successfully)
 - [x] Authentication pages, profile editing, protected dashboard, validation and anonymous checks
