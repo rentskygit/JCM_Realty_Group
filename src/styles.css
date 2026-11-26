@@ -8,6 +8,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "react-phone-number-input/style.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -183,3 +184,8 @@
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
 }
+.auth-card { box-shadow: 0 8px 28px oklch(0.145 0 0 / 6%); }
+.auth-input, .PhoneInputInput { height: 48px; border: 1px solid oklch(0.872 0.01 258); border-radius: 8px; padding: 0.75rem 1rem; background: var(--background); width: 100%; min-width: 0; }
+.auth-input:focus-visible, .PhoneInputInput:focus-visible { outline: none; border-color: var(--copper); box-shadow: 0 0 0 3px color-mix(in oklch, var(--copper) 15%, transparent); }
+.PhoneInputCountry { margin-right: 12px; }
+@media (max-width: 639px) { header nav { gap: 10px; } header a:first-child { font-size: 14px; } }

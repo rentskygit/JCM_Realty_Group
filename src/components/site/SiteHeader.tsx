@@ -1,21 +1,13 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { useSession } from "@/hooks/use-session";
+import { Link } from "@tanstack/react-router";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 const linkCls = "text-sm font-medium text-muted-foreground transition-colors hover:text-foreground";
 
 export function SiteHeader() {
-  const session = useSession();
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-
-  async function signOut() {
-    await qc.cancelQueries();
-    qc.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/login", replace: true });
-  }
+  const { user, profile, loading, signOut } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">
@@ -23,10 +15,10 @@ export function SiteHeader() {
         <Link to="/" className="text-lg font-bold tracking-tight">JCM Realty Group</Link>
         <nav className="flex items-center gap-4 sm:gap-6">
           <Link to="/apartments" className={linkCls} activeProps={{ className: "text-foreground" }}>Apartments</Link>
-          {session ? (
+          {loading ? <Skeleton className="h-9 w-24" /> : user ? (
             <>
               <Link to="/dashboard" className={linkCls}>Dashboard</Link>
-              <button onClick={signOut} className={linkCls}>Sign out</button>
+              <DropdownMenu><DropdownMenuTrigger asChild><Button variant="default" size="icon" className="rounded-full" aria-label="Account menu">{(profile?.name || user.email || "U").charAt(0).toUpperCase()}</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem asChild><Link to="/profile">My Profile</Link></DropdownMenuItem><DropdownMenuItem onSelect={() => void signOut()}>Sign out</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
             </>
           ) : (
             <>

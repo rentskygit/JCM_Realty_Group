@@ -1,4 +1,4 @@
 # Roadmap
 - [x] Home + Apartments pages
-- [ ] Fix database access-rule error (apartments not loading)
+- [x] Fix database access-rule error (apartments load successfully)
 - [ ] Full authentication system (see uploaded doc)
