@@ -6,7 +6,7 @@ describe("Apartment detail rules", () => {
     expect(hasAdminRole("admin")).toBe(true);
     expect(hasAdminRole("client, admin")).toBe(true);
     expect(hasAdminRole("adviser")).toBe(false);
-    expect(hasAdminRole("super_admin")).toBe(false);
+    expect(hasAdminRole("super_admin")).toBe(true);
     expect(hasAdminRole(null)).toBe(false);
   });
   it("sends signed-out showing requests to login", () => {

@@ -35,6 +35,7 @@
   --color-brand-blue: var(--brand-blue);
   --color-copper: var(--copper);
   --color-surface: var(--surface);
+  --color-success: var(--success);
   --color-beige: var(--beige);
   --color-warning: var(--warning);
   --color-warning-border: var(--warning-border);
@@ -84,6 +85,7 @@
 }
 
 :root {
+  --success: oklch(0.5 0.14 155);
   --radius: 0.5rem;
   --warning: oklch(0.962 0.059 95.617);
   --warning-border: oklch(0.924 0.12 95.746);
@@ -130,6 +132,7 @@
 }
 
 .dark {
+  --success: oklch(0.75 0.14 155);
   color-scheme: dark;
   --warning: oklch(0.32 0.06 80);
   --warning-border: oklch(0.5 0.09 80);

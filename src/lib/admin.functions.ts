@@ -1,0 +1,47 @@
+import { createServerFn, createMiddleware } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { canManageProperties, storageObjectPath } from "@/lib/admin-properties";
+
+export const requirePropertyAdmin = createMiddleware({ type: "function" }).middleware([requireSupabaseAuth]).server(async ({ context, next }) => {
+  const { data, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
+  if (error || !canManageProperties((data ?? []).map((row) => row.role))) throw new Error("Admin access required");
+  return next();
+});
+export const checkAdminAccess = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
+  if (error) throw new Error("Couldn't verify administrator access.");
+  return canManageProperties((data ?? []).map((row) => row.role));
+});
+export const listAdminProperties = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin]).handler(async ({ context }) => {
+  const [properties, categories] = await Promise.all([
+    context.supabase.from("properties").select("id, slug, address, city, zip_code, unit_type, category_id, rent, status, views_count, category:property_categories(name), images:property_images(image_path, is_primary, sort_order)").order("created_at", { ascending: false }),
+    context.supabase.from("property_categories").select("id, name").order("sort_order"),
+  ]);
+  if (properties.error || categories.error) throw new Error("Couldn't load properties.");
+  return { properties: properties.data ?? [], categories: categories.data ?? [] };
+});
+export const deleteAdminProperty = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: images, error: imageError } = await context.supabase.from("property_images").select("image_path").eq("property_id", data.id);
+    if (imageError) throw new Error("Couldn't read property photos. Nothing was deleted.");
+    const { data: deleted, error } = await context.supabase.from("properties").delete().eq("id", data.id).select("id").maybeSingle();
+    if (error) throw new Error("Couldn't delete the property. Please try again.");
+    if (!deleted) throw new Error("Property not found. Refresh the list.");
+    const origin = process.env["SUPABASE_URL"];
+    if (!origin) return { cleanupFailed: true };
+    const paths = [...new Set((images ?? []).flatMap((image) => {
+      const path = storageObjectPath(image.image_path, origin);
+      return path ? [path] : [];
+    }))];
+    if (!paths.length) return { cleanupFailed: false };
+    // Preserve files referenced by another listing, including absolute URL references.
+    const { data: remaining, error: remainingError } = await context.supabase.from("property_images").select("image_path");
+    if (remainingError) return { cleanupFailed: true };
+    const shared = new Set((remaining ?? []).map((image) => storageObjectPath(image.image_path, origin)));
+    const removable = paths.filter((path) => !shared.has(path));
+    if (!removable.length) return { cleanupFailed: false };
+    const { error: cleanupError } = await context.supabase.storage.from("property-media").remove(removable);
+    return { cleanupFailed: Boolean(cleanupError) };
+  });

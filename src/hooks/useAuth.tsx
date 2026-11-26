@@ -9,7 +9,7 @@ import { toast } from "sonner";
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 async function readProfile(id: string) {
   const [details, roles] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", id).single(),
+    supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", id),
   ]);
   return { data: details.data ? { ...details.data, role: roles.data?.map((r) => r.role).join(", ") || "client" } : null, error: details.error || roles.error };

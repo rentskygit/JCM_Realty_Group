@@ -1,5 +1,5 @@
 export function hasAdminRole(role: string | null | undefined) {
-  return role?.split(",").some((value) => value.trim() === "admin") ?? false;
+  return role?.split(",").some((value) => ["admin", "super_admin"].includes(value.trim())) ?? false;
 }
 
 export function showingAction(signedIn: boolean) {

@@ -42,7 +42,7 @@ export const getAdminPropertyNotes = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: roles, error: roleError } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
-    if (roleError || !roles?.some((role) => role.role === "admin")) throw new Error("Administrator access required.");
+    if (roleError || !roles?.some((role) => role.role === "admin" || role.role === "super_admin")) throw new Error("Administrator access required.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: property, error } = await supabaseAdmin.from("properties").select("id, internal_restrictions").eq("id", data.id).maybeSingle();
     if (error) throw new Error("Couldn't load internal notes.");

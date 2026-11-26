@@ -1,0 +1,12 @@
+INSERT INTO public.user_roles (user_id, role) SELECT id, 'super_admin' FROM public.profiles p WHERE is_super_admin = true AND NOT EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = p.id AND r.role = 'super_admin');
+CREATE OR REPLACE FUNCTION public.is_admin(_uid uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _uid AND role IN ('admin', 'super_admin')) $$;
+CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT public.is_admin(auth.uid()) $$;
+DROP POLICY IF EXISTS "property-media-policy luhpm4_1" ON storage.objects;
+DROP POLICY IF EXISTS "property-media-policy luhpm4_2" ON storage.objects;
+DROP POLICY IF EXISTS "property-media-policy luhpm4_3" ON storage.objects;
+DROP POLICY IF EXISTS "Admin insert property media" ON storage.objects;
+DROP POLICY IF EXISTS "Admin update property media" ON storage.objects;
+DROP POLICY IF EXISTS "Admin delete property media" ON storage.objects;
+CREATE POLICY "Admin insert property media" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'property-media' AND public.is_admin(auth.uid()));
+CREATE POLICY "Admin update property media" ON storage.objects FOR UPDATE TO authenticated USING (bucket_id = 'property-media' AND public.is_admin(auth.uid())) WITH CHECK (bucket_id = 'property-media' AND public.is_admin(auth.uid()));
+CREATE POLICY "Admin delete property media" ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'property-media' AND public.is_admin(auth.uid()));
