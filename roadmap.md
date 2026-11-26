@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] Shared new/edit property form, validation, dropdowns, and secure saving (no image uploads)
+- [ ] Verify signed-in property creation/editing — requires an administrator test session
 - [x] Protected admin layout and property management list with filters, pagination, deletion, and placeholders
 - [ ] Verify signed-in admin list, mobile drawer, non-admin redirect, and deletion — blocked: user-managed authentication cannot supply a test session
 - [x] Apartment details, image lightbox, showing CTA, and secure administrator extras
