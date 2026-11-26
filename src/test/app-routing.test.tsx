@@ -14,4 +14,27 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it.each([
+    ["/admin/properties", "/_authenticated/admin/properties/"],
+    ["/admin/properties/new", "/_authenticated/admin/properties/new"],
+    ["/admin/properties/example-id/edit", "/_authenticated/admin/properties/$id/edit"],
+    ["/admin/categories", "/_authenticated/admin/categories"],
+    ["/admin/clients", "/_authenticated/admin/clients"],
+    ["/admin/showings", "/_authenticated/admin/showings"],
+    ["/admin/users", "/_authenticated/admin/users"],
+  ])("nests %s under the single authenticated admin layout", (path, leaf) => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const ids = router.matchRoutes(path).map((match) => match.routeId);
+    expect(ids).toContain("/_authenticated");
+    expect(ids.filter((id) => id === "/_authenticated/admin")).toHaveLength(1);
+    expect(ids.at(-1)).toBe(leaf);
+  });
+
+  it("keeps Dashboard outside the admin layout", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const ids = router.matchRoutes("/dashboard").map((match) => match.routeId);
+    expect(ids.at(-1)).toBe("/_authenticated/dashboard");
+    expect(ids).not.toContain("/_authenticated/admin");
+  });
 });

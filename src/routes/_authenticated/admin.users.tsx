@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AdminPlaceholder } from "@/components/admin/AdminPlaceholder";
+import { PlaceholderPage } from "@/components/admin/PlaceholderPage";
 import { adminHead } from "@/lib/admin-head";
 export const Route = createFileRoute("/_authenticated/admin/users")({
   head: () => adminHead("Users"),
-  component: () => <AdminPlaceholder title="Users" />,
+  component: () => <PlaceholderPage title="Users" />,
 });

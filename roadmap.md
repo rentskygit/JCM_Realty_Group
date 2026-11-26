@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Keep all admin pages under one Outlet layout, show the sidebar at tablet widths, preserve Dashboard navigation, and share placeholder cards
+- [x] Verify all seven admin route ancestors, shared layout state across navigation, working section links, Dashboard separation, and anonymous redirects
+- [ ] Verify sidebar visually on all seven live admin pages — blocked: user-managed Supabase cannot provide an administrator session
 - [x] Image uploads in shared property form: previews, drag-and-drop, removal, progress, primary image, and safe retry
 - [x] Enforce image type, 5MB size, and 25-image count; preserve shared media; 53 tests and isolated desktop/mobile preview checks pass
 - [ ] Verify actual image upload/removal with administrator session — blocked: external Supabase cannot supply a test session

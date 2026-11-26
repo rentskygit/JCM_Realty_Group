@@ -27,11 +27,11 @@ export function AdminLayout() {
     <div className="border-t border-border p-4"><div className="flex items-center gap-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">{name.charAt(0).toUpperCase()}</span>{!mini && <span className="truncate text-sm font-medium" title={name}>{name}</span>}</div><Button asChild variant="link" className="mt-3 h-auto p-0"><Link to="/" title="Back to site"><ArrowLeft />{!mini && "Back to site"}</Link></Button></div>
   </div>;
   return <div className="min-h-screen bg-background">
-    <aside className={`fixed inset-y-0 left-0 z-30 hidden overflow-y-auto border-r border-border bg-card lg:block ${collapsed ? "w-16" : "w-60"}`}>{navigation(collapsed)}</aside>
-    <div className={`min-w-0 ${collapsed ? "lg:ml-16" : "lg:ml-60"}`}>
+    <aside aria-label="Admin sidebar" className={`fixed inset-y-0 left-0 z-30 hidden overflow-y-auto border-r border-border bg-card sm:block ${collapsed ? "w-16" : "w-48 lg:w-60"}`}>{navigation(collapsed)}</aside>
+    <div className={`min-w-0 ${collapsed ? "sm:ml-16" : "sm:ml-48 lg:ml-60"}`}>
       <header className="flex h-16 items-center gap-3 border-b border-border px-4 sm:px-8">
-        <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open admin menu" title="Open admin menu" onClick={() => setOpen(true)}><Menu /></Button>
-        <Button variant="ghost" size="icon" className="hidden lg:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
+        <Button variant="ghost" size="icon" className="sm:hidden" aria-label="Open admin menu" title="Open admin menu" onClick={() => setOpen(true)}><Menu /></Button>
+        <Button variant="ghost" size="icon" className="hidden sm:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
         <span className="text-sm text-muted-foreground">Administration</span>
       </header>
       <main className="min-w-0 p-4 sm:p-8"><Outlet /></main>

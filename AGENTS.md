@@ -33,7 +33,7 @@ use the editor.
 - Protected account pages live under a client-only pathless authenticated layout using getUser in beforeLoad; browser sessions cannot be read during SSR.
 - Keep TanStack Router for all navigation; the template does not support a second routing framework.
 - Treat user_roles as the permission source; legacy profile roles are compatibility data, not authorization authority.
-- Admin routes share a server-verified role gate and Outlet layout; every admin read and deletion repeats authorization through middleware, with super-admin privileges stored in user_roles.
+- All admin pages nest beneath one server-verified role gate and AdminLayout Outlet; Dashboard stays outside that parent, and every admin read and deletion repeats authorization through middleware using user_roles rather than legacy profile flags.
 - Property deletion removes the database row before media cleanup, reports cleanup failures, and preserves shared or external files to avoid deleting other listings' photos.
 - Public apartment details use a server-function projection and Query loader; internal notes use column restrictions and a separate server-verified administrator fetch to prevent public disclosure.
 - Apartment listing content lives in an index leaf beneath an Outlet-only layout so detail routes mount without pathname checks.
