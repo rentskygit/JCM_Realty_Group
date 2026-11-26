@@ -27,7 +27,6 @@ export const propertyFormSchema = z.object({
   description: text(20000), restrictions: text(10000), internal_restrictions: text(10000), status: z.enum(["active", "inactive"]),
 }).superRefine((value, ctx) => {
   if (!value.slug && !propertySlug(value.address)) ctx.addIssue({ code: "custom", path: ["address"], message: "Enter an address with letters or numbers" });
-  if (value.allow_small_dogs && value.small_dog_max_weight <= 0) ctx.addIssue({ code: "custom", path: ["small_dog_max_weight"], message: "Enter a positive maximum weight" });
 });
 export type PropertyFormValues = z.infer<typeof propertyFormSchema>;
 export const propertyDefaults: Partial<PropertyFormValues> = {

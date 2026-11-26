@@ -73,7 +73,7 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
     toast.success("Property saved");
     for (const key of ["admin-properties", "admin-property-form", "apartments", "apartment-detail", "home-stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
     await navigate({ to: "/admin/properties", search: {} });
-  }, () => { toast.error("Please check the highlighted fields."); if (errors.slug) setSlugOpen(true); });
+  }, (invalid) => { toast.error("Please check the highlighted fields."); if (invalid.slug) setSlugOpen(true); });
   return <>
     <Button asChild variant="ghost" className="mb-4 -ml-3"><Link to="/admin/properties" search={{}}><ArrowLeft />Properties</Link></Button>
     <h1 className="mb-7 text-3xl">{id ? "Edit property" : "New property"}</h1>
@@ -90,7 +90,7 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
       <Section title="Unit Details" icon={Ruler}><TextField name="bathrooms" label="Bathrooms" placeholder="1.5" maxLength={50} /><TextField name="square_feet" label="Square feet" numeric required /><TextField name="virtual_tour_url" label="Virtual tour URL" maxLength={2048} /></Section>
       <Section title="Pricing & Lease" icon={DollarSign}>
         <TextField name="rent" label="Rent (USD)" numeric required /><TextField name="deposit" label="Deposit (USD)" numeric required />
-        <FieldShell name="available_date" label="Available date" required><Controller name="available_date" control={control} render={({ field }) => <Popover open={dateOpen} onOpenChange={setDateOpen}><PopoverTrigger asChild><Button type="button" variant="outline" id="available_date" ref={field.ref} onBlur={field.onBlur} aria-required="true" aria-invalid={Boolean(errors.available_date)} aria-describedby={errors.available_date ? "available_date-error" : undefined} className="auth-input justify-start font-normal"><CalendarIcon />{field.value ? format(parseISO(field.value), "MMM d, yyyy") : "Select a date"}</Button></PopoverTrigger><PopoverContent align="start" className="w-auto p-0"><Calendar mode="single" selected={field.value ? parseISO(field.value) : undefined} defaultMonth={field.value ? parseISO(field.value) : undefined} onSelect={(date) => { field.onChange(date ? format(date, "yyyy-MM-dd") : ""); setDateOpen(false); }} autoFocus className="pointer-events-auto p-3" /></PopoverContent></Popover>} /></FieldShell>
+        <FieldShell name="available_date" label="Available date" required><Controller name="available_date" control={control} render={({ field }) => <Popover open={dateOpen} onOpenChange={setDateOpen}><PopoverTrigger asChild><Button type="button" variant="outline" id="available_date" ref={field.ref} onBlur={field.onBlur} aria-required="true" aria-invalid={Boolean(errors.available_date)} aria-describedby={errors.available_date ? "available_date-error" : undefined} className="auth-input justify-start font-normal"><CalendarIcon />{field.value ? format(parseISO(field.value), "MMM d, yyyy") : "Select a date"}</Button></PopoverTrigger><PopoverContent align="start" className="w-auto p-0"><Calendar mode="single" selected={field.value ? parseISO(field.value) : undefined} {...(field.value ? { defaultMonth: parseISO(field.value) } : {})} onSelect={(date) => { field.onChange(date ? format(date, "yyyy-MM-dd") : ""); setDateOpen(false); }} autoFocus className="pointer-events-auto p-3" /></PopoverContent></Popover>} /></FieldShell>
         <SelectField name="lease_term_id" label="Lease term" items={optionsFor("lease_term")} />
       </Section>
       <Section title="Amenities & Features" icon={Sparkles}>
@@ -102,7 +102,7 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
       <Section title="Pet Policy" icon={PawPrint}>
         <BooleanControl name="pet_friendly" label="Pet friendly" /><TextField name="max_pets" label="Max pets" numeric />
         <BooleanControl name="allow_cats" label="Allow cats" /><BooleanControl name="allow_small_dogs" label="Allow small dogs" />
-        {smallDogs && <TextField name="small_dog_max_weight" label="Small dog max weight (lb)" numeric required />}
+        {smallDogs && <TextField name="small_dog_max_weight" label="Small dog max weight (lb)" numeric />}
         <BooleanControl name="allow_large_dogs" label="Allow large dogs" />
       </Section>
       <Section title="Screening" icon={ShieldCheck}><TextField name="income_to_rent_ratio" label="Income to rent ratio" numeric /><BooleanControl name="allow_eviction_older_than_5_years" label="Allow eviction older than 5 years" /></Section>

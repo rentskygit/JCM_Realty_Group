@@ -47,7 +47,10 @@ export const savePropertyForm = createServerFn({ method: "POST" }).middleware([r
     const prepared = propertyPayload(data.values);
     // Restricted RPC keeps the property and both relation sets in one transaction.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const result = await supabaseAdmin.rpc("save_property_form", { p_id: data.id, p_payload: prepared.payload, p_amenities: prepared.amenities, p_utilities: prepared.utilities });
+    const args = { p_payload: prepared.payload, p_amenities: prepared.amenities, p_utilities: prepared.utilities };
+    const result = data.id
+      ? await supabaseAdmin.rpc("save_property_form", { ...args, p_id: data.id })
+      : await supabaseAdmin.rpc("create_property_form", args);
     if (result.error) {
       if (result.error.code === "23505") throw new Error("This property URL is already in use. Edit the slug and try again.");
       throw new Error("Couldn't save the property. Your changes have not been saved; please try again.");

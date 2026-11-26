@@ -1,0 +1,3 @@
+CREATE OR REPLACE FUNCTION public.create_property_form(p_payload jsonb, p_amenities uuid[], p_utilities uuid[]) RETURNS uuid LANGUAGE sql SECURITY INVOKER SET search_path = public AS $$ SELECT public.save_property_form(NULL::uuid, p_payload, p_amenities, p_utilities); $$;
+REVOKE ALL ON FUNCTION public.create_property_form(jsonb,uuid[],uuid[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_property_form(jsonb,uuid[],uuid[]) TO service_role;

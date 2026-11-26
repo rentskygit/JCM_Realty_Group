@@ -612,6 +612,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_property_form: {
+        Args: { p_amenities: string[]; p_payload: Json; p_utilities: string[] }
+        Returns: string
+      }
       is_admin:
         | { Args: never; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
