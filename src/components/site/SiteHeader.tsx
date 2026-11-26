@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
+import { showAdministratorLayout } from "@/lib/navigation-layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -9,11 +10,13 @@ const linkCls = "text-sm font-medium text-muted-foreground transition-colors hov
 export function SiteHeader() {
   const { user, profile, loading, signOut } = useAuth();
 
+  if (showAdministratorLayout(Boolean(user), profile?.role, loading)) return null;
+
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link to="/" className="text-lg font-bold tracking-tight">JCM Realty Group</Link>
-        <nav className="flex items-center gap-4 sm:gap-6">
+        <nav aria-label="Public navigation" className="flex items-center gap-4 sm:gap-6">
           <Link to="/apartments" className={linkCls} activeProps={{ className: "text-foreground" }}>Apartments</Link>
           {loading ? <Skeleton className="h-9 w-24" /> : user ? (
             <>

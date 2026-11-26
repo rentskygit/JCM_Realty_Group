@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Root administrator sidebar across public/account/admin pages, shared public-header suppression, active Home/Apartments links, sign-out, and mobile drawer; 24 tests and isolated admin/client/guest browser checks pass at 1280, 715, and 390px
+- [ ] Verify site-wide sidebar with real administrator/client sessions — blocked: user-managed Supabase cannot supply signed-in test sessions; actual guest home/apartments checks pass
 - [x] Replace fixed/hidden sidebar positioning with a shared sticky flex sidebar and compact mobile rail; 15 tests and isolated seven-page browser checks pass at 1280, 701, and 390px
 - [x] Keep all admin pages under one Outlet layout, show the sidebar at tablet widths, preserve Dashboard navigation, and share placeholder cards
 - [x] Verify all seven admin route ancestors, shared layout state across navigation, working section links, Dashboard separation, and anonymous redirects

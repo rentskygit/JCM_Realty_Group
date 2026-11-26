@@ -1,6 +1,5 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { AdminLayout } from "@/components/AdminLayout";
 import { checkAdminAccess } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -11,5 +10,5 @@ export const Route = createFileRoute("/_authenticated/admin")({
       throw redirect({ to: "/dashboard", replace: true });
     }
   },
-  component: AdminLayout,
+  component: Outlet,
 });
