@@ -618,6 +618,15 @@ export type Database = {
       is_staff:
         | { Args: never; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
+      save_property_form: {
+        Args: {
+          p_amenities: string[]
+          p_id: string
+          p_payload: Json
+          p_utilities: string[]
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

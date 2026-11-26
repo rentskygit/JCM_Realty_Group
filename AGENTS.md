@@ -37,3 +37,4 @@ use the editor.
 - Property deletion removes the database row before media cleanup, reports cleanup failures, and preserves shared or external files to avoid deleting other listings' photos.
 - Public apartment details use a server-function projection and Query loader; internal notes use column restrictions and a separate server-verified administrator fetch to prevent public disclosure.
 - Apartment listing content lives in an index leaf beneath an Outlet-only layout so detail routes mount without pathname checks.
+- New and edit property routes share a form and Zod schema; server validation and a service-role-only transactional RPC save the property and relation sets together to prevent partial updates, after the shared administrator middleware verifies the caller.

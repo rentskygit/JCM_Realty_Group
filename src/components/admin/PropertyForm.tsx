@@ -1,0 +1,122 @@
+import { useState, type ReactNode, type ComponentType } from "react";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
+import { FormProvider, useForm, useFormContext, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { format, parseISO } from "date-fns";
+import { ArrowLeft, House, Ruler, DollarSign, Sparkles, PawPrint, ShieldCheck, FileText, CircleCheck, LockKeyhole, Check, CalendarIcon, Pencil, LoaderCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { propertyFormSchema, propertyDefaults, propertySlug, type PropertyFormValues } from "@/lib/property-form";
+import { propertyFormQuery } from "@/lib/property-form-query";
+import { savePropertyForm, type getPropertyForm } from "@/lib/property-form.functions";
+
+type FormData = Awaited<ReturnType<typeof getPropertyForm>>;
+type StringField = { [K in keyof PropertyFormValues]: PropertyFormValues[K] extends string ? K : never }[keyof PropertyFormValues];
+type NumberField = { [K in keyof PropertyFormValues]: PropertyFormValues[K] extends number ? K : never }[keyof PropertyFormValues];
+type BooleanField = { [K in keyof PropertyFormValues]: PropertyFormValues[K] extends boolean ? K : never }[keyof PropertyFormValues];
+
+function FieldShell({ name, label, required, privateNote, children }: { name: keyof PropertyFormValues; label: string; required?: boolean; privateNote?: boolean; children: ReactNode }) {
+  const { formState: { errors } } = useFormContext<PropertyFormValues>();
+  const message = errors[name]?.message;
+  return <div className="min-w-0 space-y-2"><Label htmlFor={name} className="flex items-center gap-2 text-sm font-medium">{privateNote && <LockKeyhole className="size-4 text-destructive" />}{label}{required && <span className="text-destructive" aria-hidden="true">*</span>}</Label>{children}{typeof message === "string" && <p id={`${name}-error`} role="alert" className="text-sm text-destructive">{message}</p>}</div>;
+}
+function TextField({ name, label, required, numeric, maxLength, rows, placeholder, privateNote }: { name: StringField | NumberField; label: string; required?: boolean; numeric?: boolean; maxLength?: number; rows?: number; placeholder?: string; privateNote?: boolean }) {
+  const { register, formState: { errors } } = useFormContext<PropertyFormValues>();
+  const props = { ...register(name, numeric ? { valueAsNumber: true } : {}), id: name, "aria-required": Boolean(required), "aria-invalid": Boolean(errors[name]), "aria-describedby": errors[name] ? `${name}-error` : undefined, maxLength, placeholder };
+  return <FieldShell name={name} label={label} required={Boolean(required)} privateNote={Boolean(privateNote)}>{rows ? <Textarea {...props} rows={rows} className="min-h-0 bg-background p-3 focus-visible:border-copper focus-visible:ring-copper/20" /> : <Input {...props} type={numeric ? "number" : name === "virtual_tour_url" ? "url" : "text"} step={name === "rent" || name === "deposit" ? "0.01" : numeric ? "1" : undefined} min={numeric ? 0 : undefined} inputMode={name === "zip_code" ? "numeric" : numeric ? "decimal" : "text"} className="auth-input" />}</FieldShell>;
+}
+function SelectField({ name, label, items, required }: { name: StringField; label: string; items: { id: string; name: string }[]; required?: boolean }) {
+  const { control, formState: { errors } } = useFormContext<PropertyFormValues>();
+  return <FieldShell name={name} label={label} required={Boolean(required)}><Controller control={control} name={name} render={({ field }) => <Select value={field.value || "none"} onValueChange={(value) => field.onChange(value === "none" ? "" : value)}><SelectTrigger id={name} ref={field.ref} onBlur={field.onBlur} aria-required={Boolean(required)} aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : undefined} className="auth-input w-full focus-visible:border-copper focus-visible:ring-copper/20"><SelectValue placeholder="Select…" /></SelectTrigger><SelectContent><SelectItem value="none">{required ? "Select…" : "None"}</SelectItem>{items.map((item) => <SelectItem value={item.id} key={item.id}>{item.name}</SelectItem>)}</SelectContent></Select>} /></FieldShell>;
+}
+function BooleanControl({ name, label }: { name: BooleanField; label: string }) {
+  const { control } = useFormContext<PropertyFormValues>();
+  return <Controller control={control} name={name} render={({ field }) => <div className="flex min-h-10 items-center gap-3"><Checkbox id={name} ref={field.ref} checked={field.value} onCheckedChange={(value) => field.onChange(value === true)} onBlur={field.onBlur} /><Label htmlFor={name} className="text-sm leading-5">{label}</Label></div>} />;
+}
+function Section({ title, icon: Icon, children }: { title: string; icon: ComponentType<{ className?: string }>; children: ReactNode }) {
+  return <section className="mb-6 rounded-lg border border-border bg-card p-4 sm:p-6"><h2 className="mb-4 flex items-center gap-3 border-b border-border pb-3 text-lg font-bold"><Icon className="size-5 shrink-0 text-copper" />{title}</h2><div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div></section>;
+}
+function MultipleOptions({ name, label, options }: { name: "amenities" | "utilities"; label: string; options: FormData["options"] }) {
+  const { control } = useFormContext<PropertyFormValues>();
+  return <fieldset className="min-w-0 space-y-3"><legend className="mb-3 text-sm font-medium">{label}</legend><Controller control={control} name={name} render={({ field }) => <div className="space-y-3">{options.length ? options.map((option) => <div key={option.id} className="flex items-center gap-3"><Checkbox id={`${name}-${option.id}`} checked={field.value.includes(option.id)} onCheckedChange={(checked) => field.onChange(checked === true ? [...field.value, option.id] : field.value.filter((id) => id !== option.id))} /><Label htmlFor={`${name}-${option.id}`} className="text-sm leading-5">{option.name}</Label></div>) : <p className="text-sm text-muted-foreground">No options available</p>}</div>} /></fieldset>;
+}
+
+export function PropertyForm({ id }: { id: string | null }) {
+  const { data } = useSuspenseQuery(propertyFormQuery(id));
+  return <PropertyEditor key={id ?? "new"} id={id} data={data} />;
+}
+function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
+  const methods = useForm<PropertyFormValues>({ resolver: zodResolver(propertyFormSchema), defaultValues: data.initial ?? propertyDefaults });
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const save = useServerFn(savePropertyForm);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [slugOpen, setSlugOpen] = useState(false);
+  const { register, control, watch, setValue, handleSubmit, formState: { isSubmitting, errors } } = methods;
+  const smallDogs = watch("allow_small_dogs");
+  const address = watch("address");
+  const slug = watch("slug");
+  const optionsFor = (group: string) => data.options.filter((option) => option.group_name === group && (option.is_active || Object.values(data.initial ?? {}).some((value) => value === option.id || (Array.isArray(value) && value.includes(option.id)))));
+  const submit = handleSubmit(async (values) => {
+    try { await save({ data: { id, values } }); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Couldn't save the property."); return; }
+    toast.success("Property saved");
+    for (const key of ["admin-properties", "admin-property-form", "apartments", "apartment-detail", "home-stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    await navigate({ to: "/admin/properties", search: {} });
+  }, () => { toast.error("Please check the highlighted fields."); if (errors.slug) setSlugOpen(true); });
+  return <>
+    <Button asChild variant="ghost" className="mb-4 -ml-3"><Link to="/admin/properties" search={{}}><ArrowLeft />Properties</Link></Button>
+    <h1 className="mb-7 text-3xl">{id ? "Edit property" : "New property"}</h1>
+    <FormProvider {...methods}><form onSubmit={submit} noValidate className="max-w-5xl">
+      <fieldset disabled={isSubmitting} className="min-w-0">
+      <input type="hidden" {...register("slug")} />
+      <Section title="Basic Information" icon={House}>
+        <SelectField name="category_id" label="Category" required items={data.categories.filter((category) => category.is_active || category.id === data.initial?.category_id)} />
+        <TextField name="address" label="Address" required maxLength={300} />
+        <TextField name="city" label="City" maxLength={100} /><TextField name="state" label="State" maxLength={50} />
+        <TextField name="zip_code" label="ZIP Code" required maxLength={5} /><TextField name="unit_type" label="Unit type" required maxLength={100} />
+        <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground md:col-span-2"><span className="min-w-0 break-all">/apartments/{slug || propertySlug(address)}</span><Popover open={slugOpen} onOpenChange={setSlugOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label="Edit property URL" title="Edit property URL"><Pencil className="size-4" /></Button></PopoverTrigger><PopoverContent className="max-w-[calc(100vw-2rem)]"><Label htmlFor="slug-editor">Slug</Label><Input id="slug-editor" value={slug} onChange={(event) => setValue("slug", event.target.value, { shouldDirty: true, shouldValidate: true })} placeholder={propertySlug(address)} maxLength={350} className="mt-2" />{errors.slug?.message && <p role="alert" className="mt-2 text-sm text-destructive">{errors.slug.message}</p>}</PopoverContent></Popover></div>
+      </Section>
+      <Section title="Unit Details" icon={Ruler}><TextField name="bathrooms" label="Bathrooms" placeholder="1.5" maxLength={50} /><TextField name="square_feet" label="Square feet" numeric required /><TextField name="virtual_tour_url" label="Virtual tour URL" maxLength={2048} /></Section>
+      <Section title="Pricing & Lease" icon={DollarSign}>
+        <TextField name="rent" label="Rent (USD)" numeric required /><TextField name="deposit" label="Deposit (USD)" numeric required />
+        <FieldShell name="available_date" label="Available date" required><Controller name="available_date" control={control} render={({ field }) => <Popover open={dateOpen} onOpenChange={setDateOpen}><PopoverTrigger asChild><Button type="button" variant="outline" id="available_date" ref={field.ref} onBlur={field.onBlur} aria-required="true" aria-invalid={Boolean(errors.available_date)} aria-describedby={errors.available_date ? "available_date-error" : undefined} className="auth-input justify-start font-normal"><CalendarIcon />{field.value ? format(parseISO(field.value), "MMM d, yyyy") : "Select a date"}</Button></PopoverTrigger><PopoverContent align="start" className="w-auto p-0"><Calendar mode="single" selected={field.value ? parseISO(field.value) : undefined} defaultMonth={field.value ? parseISO(field.value) : undefined} onSelect={(date) => { field.onChange(date ? format(date, "yyyy-MM-dd") : ""); setDateOpen(false); }} autoFocus className="pointer-events-auto p-3" /></PopoverContent></Popover>} /></FieldShell>
+        <SelectField name="lease_term_id" label="Lease term" items={optionsFor("lease_term")} />
+      </Section>
+      <Section title="Amenities & Features" icon={Sparkles}>
+        <SelectField name="parking_type_id" label="Parking type" items={optionsFor("parking_type")} /><TextField name="parking_spot" label="Parking spot" maxLength={100} />
+        <SelectField name="cooling_system_id" label="Cooling system" items={optionsFor("cooling_system")} /><SelectField name="heating_system_id" label="Heating system" items={optionsFor("heating_system")} />
+        <SelectField name="laundry_id" label="Laundry" items={optionsFor("laundry")} /><div className="hidden md:block" />
+        <MultipleOptions name="amenities" label="Other amenities" options={optionsFor("amenity")} /><MultipleOptions name="utilities" label="Utilities included" options={optionsFor("utility")} />
+      </Section>
+      <Section title="Pet Policy" icon={PawPrint}>
+        <BooleanControl name="pet_friendly" label="Pet friendly" /><TextField name="max_pets" label="Max pets" numeric />
+        <BooleanControl name="allow_cats" label="Allow cats" /><BooleanControl name="allow_small_dogs" label="Allow small dogs" />
+        {smallDogs && <TextField name="small_dog_max_weight" label="Small dog max weight (lb)" numeric required />}
+        <BooleanControl name="allow_large_dogs" label="Allow large dogs" />
+      </Section>
+      <Section title="Screening" icon={ShieldCheck}><TextField name="income_to_rent_ratio" label="Income to rent ratio" numeric /><BooleanControl name="allow_eviction_older_than_5_years" label="Allow eviction older than 5 years" /></Section>
+      <Section title="Content" icon={FileText}><div className="md:col-span-2"><TextField name="description" label="Description" rows={6} maxLength={20000} /></div><TextField name="restrictions" label="Restrictions" rows={3} maxLength={10000} placeholder="Public — visible to clients" /><TextField name="internal_restrictions" label="Internal restrictions" rows={3} maxLength={10000} placeholder="Private — admin only" privateNote /></Section>
+      <Section title="Status" icon={CircleCheck}><SelectField name="status" label="Status" items={[{ id: "active", name: "Active" }, { id: "inactive", name: "Inactive" }]} required /></Section>
+      </fieldset>
+      <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-3 border-t border-border bg-background px-3 py-4 sm:px-6"><Button type="button" variant="outline" disabled={isSubmitting} onClick={() => void navigate({ to: "/admin/properties", search: {} })}>Cancel</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <LoaderCircle className="animate-spin" /> : <Check />}{isSubmitting ? "Saving…" : "Save property"}</Button></div>
+    </form></FormProvider>
+  </>;
+}
+
+export function PropertyFormPending() { return <div><Skeleton className="mb-7 h-9 w-60" /><Skeleton className="mb-6 h-96 w-full" /><Skeleton className="h-80 w-full" /></div>; }
+export function PropertyFormError({ reset }: { reset: () => void }) {
+  const router = useRouter();
+  return <div role="alert"><h1 className="text-2xl">Couldn't load the property form</h1><Button className="mt-6" onClick={async () => { await router.invalidate(); reset(); }}>Try again</Button></div>;
+}
+export function PropertyFormNotFound() { return <div><h1 className="text-2xl">Property not found</h1><Button asChild variant="outline" className="mt-6"><Link to="/admin/properties" search={{}}>Back to properties</Link></Button></div>; }
