@@ -10,10 +10,12 @@ describe("shared admin layout navigation", () => {
   it("retains one layout across every admin page and links Dashboard outside it", async () => {
     const root = createRootRoute({ component: Outlet });
     const admin = createRoute({ getParentRoute: () => root, path: "admin", component: AdminLayout });
-    const paths = ["properties", "properties/new", "properties/$id/edit", "categories", "clients", "showings", "users"];
+    const properties = createRoute({ getParentRoute: () => admin, path: "properties", component: Outlet });
+    const propertyChildren = ["/", "new", "$id/edit"].map((path) => createRoute({ getParentRoute: () => properties, path, component: () => <div data-testid="page-content">Page content</div> }));
+    const paths = ["categories", "clients", "showings", "users"];
     const children = paths.map((path) => createRoute({ getParentRoute: () => admin, path, component: () => <div data-testid="page-content">Page content</div> }));
     const dashboard = createRoute({ getParentRoute: () => root, path: "dashboard", component: () => <div>Account dashboard</div> });
-    const router = createRouter({ routeTree: root.addChildren([admin.addChildren(children), dashboard]), history: createMemoryHistory({ initialEntries: ["/admin/properties"] }) });
+    const router = createRouter({ routeTree: root.addChildren([admin.addChildren([properties.addChildren(propertyChildren), ...children]), dashboard]), history: createMemoryHistory({ initialEntries: ["/admin/properties"] }) });
     render(<RouterProvider router={router} />);
     await screen.findByTestId("page-content");
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));

@@ -34,6 +34,7 @@ use the editor.
 - Keep TanStack Router for all navigation; the template does not support a second routing framework.
 - Treat user_roles as the permission source; legacy profile roles are compatibility data, not authorization authority.
 - All admin pages nest beneath one server-verified role gate and AdminLayout Outlet; Dashboard stays outside that parent, and every admin read and deletion repeats authorization through middleware using user_roles rather than legacy profile flags.
+- Keep the admin sidebar in the shared flex layout with sticky positioning and a compact mobile rail; this reserves its width and prevents page content from covering or hiding navigation.
 - Property deletion removes the database row before media cleanup, reports cleanup failures, and preserves shared or external files to avoid deleting other listings' photos.
 - Public apartment details use a server-function projection and Query loader; internal notes use column restrictions and a separate server-verified administrator fetch to prevent public disclosure.
 - Apartment listing content lives in an index leaf beneath an Outlet-only layout so detail routes mount without pathname checks.

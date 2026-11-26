@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Replace fixed/hidden sidebar positioning with a shared sticky flex sidebar and compact mobile rail; 15 tests and isolated seven-page browser checks pass at 1280, 701, and 390px
 - [x] Keep all admin pages under one Outlet layout, show the sidebar at tablet widths, preserve Dashboard navigation, and share placeholder cards
 - [x] Verify all seven admin route ancestors, shared layout state across navigation, working section links, Dashboard separation, and anonymous redirects
 - [ ] Verify sidebar visually on all seven live admin pages — blocked: user-managed Supabase cannot provide an administrator session
@@ -11,7 +12,7 @@
 - [x] Shared new/edit property form, validation, dropdowns, and secure transactional saving (no image uploads); controlled form tests and anonymous route checks pass
 - [ ] Verify signed-in property creation/editing and desktop/mobile form appearance — blocked: user-managed authentication cannot supply an administrator test session
 - [x] Protected admin layout and property management list with filters, pagination, deletion, and placeholders
-- [ ] Verify signed-in admin list, mobile drawer, non-admin redirect, and deletion — blocked: user-managed authentication cannot supply a test session
+- [ ] Verify signed-in admin list, mobile navigation, non-admin redirect, and deletion — blocked: user-managed authentication cannot supply a test session
 - [x] Apartment details, image lightbox, showing CTA, and secure administrator extras
 - [ ] Verify signed-in showing notice and administrator notes/edit link — blocked: user-managed authentication cannot supply a test session
 - [x] Home + Apartments pages
