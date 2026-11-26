@@ -612,6 +612,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_property_images: {
+        Args: {
+          p_delete_ids: string[]
+          p_paths: string[]
+          p_property_id: string
+        }
+        Returns: string[]
+      }
       create_property_form: {
         Args: { p_amenities: string[]; p_payload: Json; p_utilities: string[] }
         Returns: string

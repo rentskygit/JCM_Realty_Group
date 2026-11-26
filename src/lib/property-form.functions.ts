@@ -3,6 +3,7 @@ import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
 import { requirePropertyAdmin } from "@/lib/admin.functions";
 import { propertyFormSchema, propertyPayload, validatePropertyOptions, type PropertyFormValues } from "@/lib/property-form";
+import type { PropertyImage } from "@/lib/property-images";
 
 export const getPropertyForm = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin])
   .inputValidator((input: { id: string | null }) => z.object({ id: z.string().uuid().nullable() }).parse(input))
@@ -13,7 +14,11 @@ export const getPropertyForm = createServerFn({ method: "POST" }).middleware([re
     ]);
     if (categories.error || options.error) throw new Error("Couldn't load property options.");
     let initial: PropertyFormValues | null = null;
+    let images: PropertyImage[] = [];
     if (data.id) {
+      const photos = await context.supabase.from("property_images").select("id,image_path,is_primary,sort_order").eq("property_id", data.id).order("sort_order").order("id");
+      if (photos.error) throw new Error("Couldn't load property images.");
+      images = photos.data;
       const result = await context.supabase.from("properties").select("category_id,address,city,state,zip_code,unit_type,slug,bathrooms,square_feet,virtual_tour_url,rent,deposit,available_date,lease_term_id,parking_type_id,parking_spot,cooling_system_id,heating_system_id,laundry_id,pet_friendly,max_pets,allow_cats,allow_small_dogs,small_dog_max_weight,allow_large_dogs,income_to_rent_ratio,allow_eviction_older_than_5_years,description,restrictions,status,amenities:property_amenities(option_id),utilities:property_utilities(option_id)").eq("id", data.id).maybeSingle();
       if (result.error) throw new Error("Couldn't load the property.");
       if (!result.data) throw notFound();
@@ -32,7 +37,7 @@ export const getPropertyForm = createServerFn({ method: "POST" }).middleware([re
         description: p.description ?? "", restrictions: p.restrictions ?? "", internal_restrictions: notes.data.internal_restrictions ?? "", status: p.status === "inactive" ? "inactive" : "active",
       };
     }
-    return { initial, categories: categories.data, options: options.data };
+    return { initial, images, categories: categories.data, options: options.data };
   });
 
 export const savePropertyForm = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin])

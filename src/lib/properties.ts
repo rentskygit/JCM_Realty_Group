@@ -19,7 +19,7 @@ export type ApartmentCard = {
 
 export type CategoryCount = { id: string; name: string; slug: string; count: number };
 
-const IMAGE_BUCKET = "property-images";
+const IMAGE_BUCKET = "property-media";
 
 export function resolveImageUrl(path: string | null | undefined, bucket = IMAGE_BUCKET): string | null {
   if (!path) return null;
