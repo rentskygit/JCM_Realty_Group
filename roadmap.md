@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Protected admin layout and property management list with filters, pagination, deletion, and placeholders
 - [x] Apartment details, image lightbox, showing CTA, and secure administrator extras
 - [ ] Verify signed-in showing notice and administrator notes/edit link — blocked: user-managed authentication cannot supply a test session
 - [x] Home + Apartments pages
