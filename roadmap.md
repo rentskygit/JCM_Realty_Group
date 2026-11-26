@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] Image uploads in shared property form: previews, drag-and-drop, removal, progress, and primary image
+- [ ] Enforce image type, 5MB size, and 25-image count; preserve shared media and verify upload behavior
 - [x] Fix only selected security findings: role privacy, property metadata visibility, view attribution, and media listing
 - [x] Verify selected security fixes with read-only database checks, public browsing/media checks, 34 existing tests, and rescan; mark 12 selected findings fixed
 - [ ] Enable leaked-password protection — blocked: external Supabase authentication setting requires its dashboard
