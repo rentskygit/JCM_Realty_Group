@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Reusable searchable IconPicker with all/property scopes, selection, outside/Escape dismissal; six tests and isolated tablet/mobile checks verify all 162 CDN glyphs and interaction behavior
 - [x] Category list with joined property counts, shared new/edit form, guarded saves, confirmed deletion, and protected nested routes
 - [x] Category validation and interaction tests, protected URL checks, existing count/foreign-key checks, and isolated desktop/mobile create-edit-delete flows
 - [ ] Verify category CRUD with a real administrator session — blocked: user-managed Supabase cannot supply a signed-in test session
