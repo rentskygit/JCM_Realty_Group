@@ -21,8 +21,3 @@ export async function uploadPropertyImages(propertyId: string, files: PendingIma
     throw error;
   }
 }
-export async function removeUncommittedUploads(uploads: ImageChanges["uploads"]) {
-  if (!uploads.length) return false;
-  const result = await supabase.storage.from("property-media").remove(uploads.map((image) => image.path));
-  return Boolean(result.error);
-}

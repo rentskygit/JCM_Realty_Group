@@ -39,3 +39,4 @@ use the editor.
 - Apartment listing content lives in an index leaf beneath an Outlet-only layout so detail routes mount without pathname checks.
 - New and edit property routes share a form and Zod schema; server validation and a service-role-only transactional RPC save the property and relation sets together to prevent partial updates, after the shared administrator middleware verifies the caller.
 - Role-check RPCs reveal only the caller's own roles (or trusted service-role checks); public listing metadata follows active-listing visibility, while media enumeration is administrator-only so public photo links still work without exposing the file inventory.
+- Upload property photos through the Storage API and finalize verified image bytes via an administrator-only idempotent transaction; enforce count under a property-row lock, and remove old storage files only after database changes commit and shared references are checked.

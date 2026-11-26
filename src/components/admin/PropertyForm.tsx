@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ReactNode, type ComponentType } from "react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +19,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { propertyFormSchema, propertyDefaults, propertySlug, type PropertyFormValues } from "@/lib/property-form";
 import { propertyFormQuery } from "@/lib/property-form-query";
 import { savePropertyForm, type getPropertyForm } from "@/lib/property-form.functions";
+import { PropertyImages } from "@/components/admin/PropertyImages";
+import { applyPropertyImages } from "@/lib/property-images.functions";
+import { uploadPropertyImages } from "@/lib/property-image-upload";
+import { validateImageBatch, type PendingImage, type ImageChanges } from "@/lib/property-images";
 
 type FormData = Awaited<ReturnType<typeof getPropertyForm>>;
 type StringField = { [K in keyof PropertyFormValues]: PropertyFormValues[K] extends string ? K : never }[keyof PropertyFormValues];
@@ -60,6 +64,15 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const save = useServerFn(savePropertyForm);
+  const applyImages = useServerFn(applyPropertyImages);
+  const [savedId, setSavedId] = useState(id);
+  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
+  const [deletedImages, setDeletedImages] = useState<string[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
+  const stagedUploads = useRef<ImageChanges["uploads"] | null>(null);
+  const previews = useRef(pendingImages);
+  previews.current = pendingImages;
+  useEffect(() => () => { for (const image of previews.current) URL.revokeObjectURL(image.preview); }, []);
   const [dateOpen, setDateOpen] = useState(false);
   const [slugOpen, setSlugOpen] = useState(false);
   const { register, control, watch, setValue, handleSubmit, formState: { isSubmitting, errors } } = methods;
@@ -68,15 +81,35 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
   const slug = watch("slug");
   const optionsFor = (group: string) => data.options.filter((option) => option.group_name === group && (option.is_active || Object.values(data.initial ?? {}).some((value) => value === option.id || (Array.isArray(value) && value.includes(option.id)))));
   const submit = handleSubmit(async (values) => {
-    try { await save({ data: { id, values } }); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Couldn't save the property."); return; }
+    let propertyId = savedId;
+    let detailsSaved = false;
+    const progressToast = "property-image-progress";
+    try {
+      validateImageBatch([], data.images.length, deletedImages.length, pendingImages.length);
+      const saved = await save({ data: { id: propertyId, values } });
+      detailsSaved = true;
+      propertyId = saved.id;
+      setSavedId(propertyId);
+      if (pendingImages.length || deletedImages.length) {
+        const uploads = stagedUploads.current ?? await uploadPropertyImages(propertyId, pendingImages, (current, total) => {
+          setUploadProgress({ current, total }); toast.loading(`Uploading image ${current} of ${total}...`, { id: progressToast });
+        });
+        stagedUploads.current = uploads;
+        const result = await applyImages({ data: { propertyId, deleteIds: deletedImages, uploads } });
+        if (result.cleanupFailed) toast.warning("Images saved, but some unused photo files could not be removed.");
+        stagedUploads.current = null;
+      }
+    } catch (error) {
+      toast.error(`${detailsSaved ? "Property details are saved. " : ""}${error instanceof Error ? error.message : "Couldn't save images."}${stagedUploads.current ? " Save again to retry image changes." : ""}`);
+      return;
+    } finally { toast.dismiss(progressToast); setUploadProgress(null); }
     toast.success("Property saved");
     for (const key of ["admin-properties", "admin-property-form", "apartments", "apartment-detail", "home-stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
     await navigate({ to: "/admin/properties", search: {} });
   }, (invalid) => { toast.error("Please check the highlighted fields."); if (invalid.slug) setSlugOpen(true); });
   return <>
     <Button asChild variant="ghost" className="mb-4 -ml-3"><Link to="/admin/properties" search={{}}><ArrowLeft />Properties</Link></Button>
-    <h1 className="mb-7 text-3xl">{id ? "Edit property" : "New property"}</h1>
+    <h1 className="mb-7 text-3xl">{savedId ? "Edit property" : "New property"}</h1>
     <FormProvider {...methods}><form onSubmit={submit} noValidate className="max-w-5xl">
       <fieldset disabled={isSubmitting} className="min-w-0">
       <input type="hidden" {...register("slug")} />
@@ -107,6 +140,7 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
       </Section>
       <Section title="Screening" icon={ShieldCheck}><TextField name="income_to_rent_ratio" label="Income to rent ratio" numeric /><BooleanControl name="allow_eviction_older_than_5_years" label="Allow eviction older than 5 years" /></Section>
       <Section title="Content" icon={FileText}><div className="md:col-span-2"><TextField name="description" label="Description" rows={6} maxLength={20000} /></div><TextField name="restrictions" label="Restrictions" rows={3} maxLength={10000} placeholder="Public — visible to clients" /><TextField name="internal_restrictions" label="Internal restrictions" rows={3} maxLength={10000} placeholder="Private — admin only" privateNote /></Section>
+      <PropertyImages existing={data.images} deleted={deletedImages} pending={pendingImages} onDeleted={setDeletedImages} onPending={setPendingImages} progress={uploadProgress} disabled={isSubmitting || stagedUploads.current !== null} />
       <Section title="Status" icon={CircleCheck}><SelectField name="status" label="Status" items={[{ id: "active", name: "Active" }, { id: "inactive", name: "Inactive" }]} required /></Section>
       </fieldset>
       <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-3 border-t border-border bg-background px-3 py-4 sm:px-6"><Button type="button" variant="outline" disabled={isSubmitting} onClick={() => void navigate({ to: "/admin/properties", search: {} })}>Cancel</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <LoaderCircle className="animate-spin" /> : <Check />}{isSubmitting ? "Saving…" : "Save property"}</Button></div>

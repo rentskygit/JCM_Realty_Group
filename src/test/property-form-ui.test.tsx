@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { ReactNode } from "react";
 import { propertyDefaults, propertyFormSchema } from "@/lib/property-form";
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), navigate: vi.fn(), queryData: { current: {} as unknown }, invalidate: vi.fn().mockResolvedValue(undefined) }));
+const mocks = vi.hoisted(() => ({ save: vi.fn(), images: vi.fn(), upload: vi.fn(), navigate: vi.fn(), queryData: { current: {} as unknown }, invalidate: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/admin/properties">{children}</a>,
@@ -15,6 +15,8 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }));
 vi.mock("@/lib/property-form.functions", () => ({ savePropertyForm: mocks.save, getPropertyForm: vi.fn() }));
+vi.mock("@/lib/property-images.functions", () => ({ applyPropertyImages: mocks.images }));
+vi.mock("@/lib/property-image-upload", () => ({ uploadPropertyImages: mocks.upload }));
 import { PropertyForm } from "@/components/admin/PropertyForm";
 
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -25,10 +27,14 @@ const options = [{ id: amenity, name: "Elevator", group_name: "amenity", is_acti
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  mocks.queryData.current = { initial, categories: [{ id, name: "Apartment", is_active: true }], options };
+  mocks.queryData.current = { initial, images: [], categories: [{ id, name: "Apartment", is_active: true }], options };
   mocks.save.mockResolvedValue({ id });
+  mocks.images.mockResolvedValue({ cleanupFailed: false });
+  mocks.upload.mockResolvedValue([]);
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:selected-image");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("property form interaction", () => {
   it("edits prefilling data and saves updated pricing and separate relation selections", async () => {
@@ -43,7 +49,7 @@ describe("property form interaction", () => {
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/admin/properties", search: {} }));
   });
   it("does not save an empty new property", async () => {
-    mocks.queryData.current = { initial: null, categories: [{ id, name: "Apartment", is_active: true }], options };
+    mocks.queryData.current = { initial: null, images: [], categories: [{ id, name: "Apartment", is_active: true }], options };
     render(<PropertyForm id={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Save property" }));
     await screen.findByText("Address is required");
@@ -58,5 +64,31 @@ describe("property form interaction", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Save property" }).hasAttribute("disabled")).toBe(false));
     expect((screen.getByLabelText(/Address/) as HTMLInputElement).value).toBe("12 Main Street");
     expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+  it("saves a new property before uploading images to its identifier", async () => {
+    mocks.queryData.current = { initial, images: [], categories: [{ id, name: "Apartment", is_active: true }], options };
+    render(<PropertyForm id={null} />);
+    fireEvent.change(screen.getByLabelText("Add property images"), { target: { files: [new File(["png"], "photo.png", { type: "image/png" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Save property" }));
+    await waitFor(() => expect(mocks.images).toHaveBeenCalledWith({ data: { propertyId: id, deleteIds: [], uploads: [] } }));
+    expect(mocks.save.mock.calls[0]?.[0].data.id).toBeNull();
+    expect(mocks.upload.mock.calls[0]?.[0]).toBe(id);
+    expect(mocks.save.mock.invocationCallOrder[0]).toBeLessThan(mocks.upload.mock.invocationCallOrder[0] ?? 0);
+  });
+  it("retries image finalization without uploading twice or creating a duplicate property", async () => {
+    const uploads = [{ path: `${id}/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.png`, type: "image/png", size: 3 }];
+    mocks.upload.mockResolvedValue(uploads);
+    mocks.images.mockRejectedValueOnce(new Error("Connection lost")).mockResolvedValueOnce({ cleanupFailed: false });
+    render(<PropertyForm id={null} />);
+    fireEvent.change(screen.getByLabelText("Add property images"), { target: { files: [new File(["png"], "retry.png", { type: "image/png" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Save property" }));
+    await waitFor(() => expect(mocks.images).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save property" }).hasAttribute("disabled")).toBe(false));
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save property" }));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.save.mock.calls[1]?.[0].data.id).toBe(id);
+    expect(mocks.images.mock.calls[1]?.[0].data.uploads).toEqual(uploads);
   });
 });
