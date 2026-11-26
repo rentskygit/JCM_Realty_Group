@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Category list with joined property counts, shared new/edit form, guarded saves, confirmed deletion, and protected nested routes
+- [x] Category validation and interaction tests, protected URL checks, existing count/foreign-key checks, and isolated desktop/mobile create-edit-delete flows
+- [ ] Verify category CRUD with a real administrator session — blocked: user-managed Supabase cannot supply a signed-in test session
 - [x] Root administrator sidebar across public/account/admin pages, shared public-header suppression, active Home/Apartments links, sign-out, and mobile drawer; 24 tests and isolated admin/client/guest browser checks pass at 1280, 715, and 390px
 - [ ] Verify site-wide sidebar with real administrator/client sessions — blocked: user-managed Supabase cannot supply signed-in test sessions; actual guest home/apartments checks pass
 - [x] Replace fixed/hidden sidebar positioning with a shared sticky flex sidebar and compact mobile rail; 15 tests and isolated seven-page browser checks pass at 1280, 701, and 390px

@@ -1,7 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PlaceholderPage } from "@/components/admin/PlaceholderPage";
-import { adminHead } from "@/lib/admin-head";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 export const Route = createFileRoute("/_authenticated/admin/categories")({
-  head: () => adminHead("Categories"),
-  component: () => <PlaceholderPage title="Categories" />,
+  component: Outlet,
 });

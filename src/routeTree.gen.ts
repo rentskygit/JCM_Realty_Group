@@ -27,8 +27,11 @@ import { Route as AuthenticatedAdminClientsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminPropertiesRouteImport } from './routes/_authenticated/admin.properties'
 import { Route as AuthenticatedAdminShowingsRouteImport } from './routes/_authenticated/admin.showings'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
+import { Route as AuthenticatedAdminCategoriesIndexRouteImport } from './routes/_authenticated/admin.categories.index'
+import { Route as AuthenticatedAdminCategoriesNewRouteImport } from './routes/_authenticated/admin.categories.new'
 import { Route as AuthenticatedAdminPropertiesIndexRouteImport } from './routes/_authenticated/admin.properties.index'
 import { Route as AuthenticatedAdminPropertiesNewRouteImport } from './routes/_authenticated/admin.properties.new'
+import { Route as AuthenticatedAdminCategoriesIdEditRouteImport } from './routes/_authenticated/admin.categories.$id.edit'
 import { Route as AuthenticatedAdminPropertiesIdEditRouteImport } from './routes/_authenticated/admin.properties.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -124,6 +127,18 @@ const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminCategoriesIndexRoute =
+  AuthenticatedAdminCategoriesIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAdminCategoriesRoute,
+  } as any)
+const AuthenticatedAdminCategoriesNewRoute =
+  AuthenticatedAdminCategoriesNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthenticatedAdminCategoriesRoute,
+  } as any)
 const AuthenticatedAdminPropertiesIndexRoute =
   AuthenticatedAdminPropertiesIndexRouteImport.update({
     id: '/',
@@ -135,6 +150,12 @@ const AuthenticatedAdminPropertiesNewRoute =
     id: '/new',
     path: '/new',
     getParentRoute: () => AuthenticatedAdminPropertiesRoute,
+  } as any)
+const AuthenticatedAdminCategoriesIdEditRoute =
+  AuthenticatedAdminCategoriesIdEditRouteImport.update({
+    id: '/$id/edit',
+    path: '/$id/edit',
+    getParentRoute: () => AuthenticatedAdminCategoriesRoute,
   } as any)
 const AuthenticatedAdminPropertiesIdEditRoute =
   AuthenticatedAdminPropertiesIdEditRouteImport.update({
@@ -155,14 +176,17 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments/': typeof ApartmentsIndexRoute
-  '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
+  '/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/properties': typeof AuthenticatedAdminPropertiesRouteWithChildren
   '/admin/showings': typeof AuthenticatedAdminShowingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
+  '/admin/categories/': typeof AuthenticatedAdminCategoriesIndexRoute
   '/admin/properties/': typeof AuthenticatedAdminPropertiesIndexRoute
+  '/admin/categories/$id/edit': typeof AuthenticatedAdminCategoriesIdEditRoute
   '/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
 }
 export interface FileRoutesByTo {
@@ -175,13 +199,15 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments': typeof ApartmentsIndexRoute
-  '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/showings': typeof AuthenticatedAdminShowingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
+  '/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
+  '/admin/categories': typeof AuthenticatedAdminCategoriesIndexRoute
   '/admin/properties': typeof AuthenticatedAdminPropertiesIndexRoute
+  '/admin/categories/$id/edit': typeof AuthenticatedAdminCategoriesIdEditRoute
   '/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
 }
 export interface FileRoutesById {
@@ -198,14 +224,17 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments/': typeof ApartmentsIndexRoute
-  '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
+  '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
   '/_authenticated/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/_authenticated/admin/properties': typeof AuthenticatedAdminPropertiesRouteWithChildren
   '/_authenticated/admin/showings': typeof AuthenticatedAdminShowingsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/_authenticated/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/_authenticated/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
+  '/_authenticated/admin/categories/': typeof AuthenticatedAdminCategoriesIndexRoute
   '/_authenticated/admin/properties/': typeof AuthenticatedAdminPropertiesIndexRoute
+  '/_authenticated/admin/categories/$id/edit': typeof AuthenticatedAdminCategoriesIdEditRoute
   '/_authenticated/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
 }
 export interface FileRouteTypes {
@@ -228,8 +257,11 @@ export interface FileRouteTypes {
     | '/admin/showings'
     | '/admin/users'
     | '/admin/'
+    | '/admin/categories/new'
     | '/admin/properties/new'
+    | '/admin/categories/'
     | '/admin/properties/'
+    | '/admin/categories/$id/edit'
     | '/admin/properties/$id/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -242,13 +274,15 @@ export interface FileRouteTypes {
     | '/profile'
     | '/apartments/$slug'
     | '/apartments'
-    | '/admin/categories'
     | '/admin/clients'
     | '/admin/showings'
     | '/admin/users'
     | '/admin'
+    | '/admin/categories/new'
     | '/admin/properties/new'
+    | '/admin/categories'
     | '/admin/properties'
+    | '/admin/categories/$id/edit'
     | '/admin/properties/$id/edit'
   id:
     | '__root__'
@@ -270,8 +304,11 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/showings'
     | '/_authenticated/admin/users'
     | '/_authenticated/admin/'
+    | '/_authenticated/admin/categories/new'
     | '/_authenticated/admin/properties/new'
+    | '/_authenticated/admin/categories/'
     | '/_authenticated/admin/properties/'
+    | '/_authenticated/admin/categories/$id/edit'
     | '/_authenticated/admin/properties/$id/edit'
   fileRoutesById: FileRoutesById
 }
@@ -413,6 +450,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/categories/': {
+      id: '/_authenticated/admin/categories/'
+      path: '/'
+      fullPath: '/admin/categories/'
+      preLoaderRoute: typeof AuthenticatedAdminCategoriesIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminCategoriesRoute
+    }
+    '/_authenticated/admin/categories/new': {
+      id: '/_authenticated/admin/categories/new'
+      path: '/new'
+      fullPath: '/admin/categories/new'
+      preLoaderRoute: typeof AuthenticatedAdminCategoriesNewRouteImport
+      parentRoute: typeof AuthenticatedAdminCategoriesRoute
+    }
     '/_authenticated/admin/properties/': {
       id: '/_authenticated/admin/properties/'
       path: '/'
@@ -427,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPropertiesNewRouteImport
       parentRoute: typeof AuthenticatedAdminPropertiesRoute
     }
+    '/_authenticated/admin/categories/$id/edit': {
+      id: '/_authenticated/admin/categories/$id/edit'
+      path: '/$id/edit'
+      fullPath: '/admin/categories/$id/edit'
+      preLoaderRoute: typeof AuthenticatedAdminCategoriesIdEditRouteImport
+      parentRoute: typeof AuthenticatedAdminCategoriesRoute
+    }
     '/_authenticated/admin/properties/$id/edit': {
       id: '/_authenticated/admin/properties/$id/edit'
       path: '/$id/edit'
@@ -436,6 +494,26 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AuthenticatedAdminCategoriesRouteChildren {
+  AuthenticatedAdminCategoriesNewRoute: typeof AuthenticatedAdminCategoriesNewRoute
+  AuthenticatedAdminCategoriesIndexRoute: typeof AuthenticatedAdminCategoriesIndexRoute
+  AuthenticatedAdminCategoriesIdEditRoute: typeof AuthenticatedAdminCategoriesIdEditRoute
+}
+
+const AuthenticatedAdminCategoriesRouteChildren: AuthenticatedAdminCategoriesRouteChildren =
+  {
+    AuthenticatedAdminCategoriesNewRoute: AuthenticatedAdminCategoriesNewRoute,
+    AuthenticatedAdminCategoriesIndexRoute:
+      AuthenticatedAdminCategoriesIndexRoute,
+    AuthenticatedAdminCategoriesIdEditRoute:
+      AuthenticatedAdminCategoriesIdEditRoute,
+  }
+
+const AuthenticatedAdminCategoriesRouteWithChildren =
+  AuthenticatedAdminCategoriesRoute._addFileChildren(
+    AuthenticatedAdminCategoriesRouteChildren,
+  )
 
 interface AuthenticatedAdminPropertiesRouteChildren {
   AuthenticatedAdminPropertiesNewRoute: typeof AuthenticatedAdminPropertiesNewRoute
@@ -458,7 +536,7 @@ const AuthenticatedAdminPropertiesRouteWithChildren =
   )
 
 interface AuthenticatedAdminRouteChildren {
-  AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
+  AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRouteWithChildren
   AuthenticatedAdminClientsRoute: typeof AuthenticatedAdminClientsRoute
   AuthenticatedAdminPropertiesRoute: typeof AuthenticatedAdminPropertiesRouteWithChildren
   AuthenticatedAdminShowingsRoute: typeof AuthenticatedAdminShowingsRoute
@@ -467,7 +545,8 @@ interface AuthenticatedAdminRouteChildren {
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
-  AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
+  AuthenticatedAdminCategoriesRoute:
+    AuthenticatedAdminCategoriesRouteWithChildren,
   AuthenticatedAdminClientsRoute: AuthenticatedAdminClientsRoute,
   AuthenticatedAdminPropertiesRoute:
     AuthenticatedAdminPropertiesRouteWithChildren,
