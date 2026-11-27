@@ -785,6 +785,10 @@ export type Database = {
       is_staff:
         | { Args: never; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
+      manage_access: {
+        Args: { p_action: string; p_actor: string; p_data: Json }
+        Returns: Json
+      }
       my_modules: { Args: never; Returns: string[] }
       save_property_form: {
         Args: {

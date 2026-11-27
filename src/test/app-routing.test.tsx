@@ -25,6 +25,7 @@ describe("App routing", () => {
     ["/admin/clients", "/_authenticated/admin/clients"],
     ["/admin/showings", "/_authenticated/admin/showings"],
     ["/admin/users", "/_authenticated/admin/users"],
+    ["/admin/roles", "/_authenticated/admin/roles"],
   ])("nests %s under the single authenticated admin layout", (path, leaf) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const ids = router.matchRoutes(path).map((match) => match.routeId);

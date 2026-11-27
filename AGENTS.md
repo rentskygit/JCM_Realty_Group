@@ -33,7 +33,7 @@ use the editor.
 - Protected account pages live under a client-only pathless authenticated layout using getUser in beforeLoad; browser sessions cannot be read during SSR.
 - Keep TanStack Router for all navigation; the template does not support a second routing framework.
 - Treat user_roles as the permission source; legacy profile roles are compatibility data, not authorization authority.
-- The root SiteLayout inside AuthProvider wraps every page in one AdminLayout for verified administrator roles and suppresses public headers; admin routes keep their server-verified gate and Outlet without duplicating the layout, and every admin operation repeats authorization through middleware using user_roles.
+- The root AuthProvider loads verified roles and module permissions; SiteLayout uses one shared AdminLayout for administrators or page-bearing module access and suppresses public headers, while property/category operations retain the administrator-only middleware.
 - Keep the administrator sidebar in the shared sticky flex layout on desktop and a hamburger drawer on mobile; this reserves content width without covering pages, and the Administration label appears only on admin URLs.
 - Property deletion removes the database row before media cleanup, reports cleanup failures, and preserves shared or external files to avoid deleting other listings' photos.
 - Public apartment details use a server-function projection and Query loader; internal notes use column restrictions and a separate server-verified administrator fetch to prevent public disclosure.
@@ -43,3 +43,4 @@ use the editor.
 - Upload property photos through the Storage API and finalize verified image bytes via an administrator-only idempotent transaction; enforce count under a property-row lock, and remove old storage files only after database changes commit and shared references are checked.
 - Category pages use an Outlet parent with list/new/edit leaves and a shared validated form; all reads and writes use the administrator middleware and caller-scoped client, with property counts joined and foreign-key deletion failures preserved.
 - Keep the controlled IconPicker reusable with its Bootstrap icon catalog in a browser-safe module; the root head loads the shared CDN stylesheet once, and unsupported catalog aliases map to existing glyphs without changing saved values.
+- Role/user mutations use a service-role-only transactional RPC after caller-scoped module authorization; a shared transaction lock serializes privilege changes and protects administrator invariants, and Auth API failures remain explicit and retryable.
