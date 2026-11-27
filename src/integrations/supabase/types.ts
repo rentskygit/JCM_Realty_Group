@@ -674,6 +674,8 @@ export type Database = {
           showing_date: string
           showing_time: string
           status: string | null
+          time_order: number | null
+          updated_at: string
           user_id: string
         }
         Insert: {
@@ -684,6 +686,8 @@ export type Database = {
           showing_date: string
           showing_time: string
           status?: string | null
+          time_order?: number | null
+          updated_at?: string
           user_id: string
         }
         Update: {
@@ -694,6 +698,8 @@ export type Database = {
           showing_date?: string
           showing_time?: string
           status?: string | null
+          time_order?: number | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: [
