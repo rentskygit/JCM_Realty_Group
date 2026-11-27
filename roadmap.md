@@ -1,7 +1,8 @@
 # Roadmap
-- [ ] Qualifications: exact shared schema, additive audit/access migration, secure client/staff functions and atomic reassignment
-- [ ] Qualifications: shared wizard/details/meta, client/staff pages, menu and dashboard integration
-- [ ] Qualifications: validation/permission tests and browser verification; no PDF or showing creation
+- [x] Qualifications: supplied schema with index-access syntax compatibility, additive audit/access migration, secure client/staff functions and atomic reassignment
+- [x] Qualifications: shared wizard/details/meta, client/staff pages, menu and dashboard integration
+- [x] Qualifications: 170 tests, rolled-back SQL permission assertions, isolated standard/voucher flows at 1280/573/390 and guest blocking on all eight URLs; no PDF or showing creation
+- [ ] Verify actual signed-in Qualifications create/read/edit/reassignment and staff filters — blocked: user-managed Supabase cannot supply a signed-in session
 - [x] Dynamic role/module catalog, verified session helpers, permission-aware sidebar and explicit property/category/module route gates
 - [x] Roles/users management with server-authorized transactional writes, permission-rule SQL assertions with rolled-back fixtures, and form/regression tests
 - [x] Isolated roles/users forms at 1280/573/390 widths, actual guest route blocking and apartment browsing, existing property/category/account regression tests

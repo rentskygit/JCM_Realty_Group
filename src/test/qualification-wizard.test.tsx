@@ -104,12 +104,36 @@ describe("Qualification wizard answers and submission", () => {
     expect(submit).not.toHaveBeenCalled();
   });
   it("returns to the first invalid page when a previous answer becomes invalid", async () => {
-    render(<QualificationWizard userId="client" initialData={voucher} onSubmit={vi.fn()} />);
+    const submit = vi.fn();
+    const view = render(
+      <QualificationWizard userId="client" initialData={voucher} onSubmit={submit} />,
+    );
     await next();
     await next();
-    fireEvent.click(screen.getByRole("button", { name: "Contact" }));
-    fireEvent.change(screen.getByLabelText(/What is your name/), { target: { value: "" } });
-    await next();
+    view.rerender(
+      <QualificationWizard
+        userId="client"
+        initialData={{ ...voucher, name: "" }}
+        onSubmit={submit}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(screen.getByLabelText(/What is your name/)).toHaveAttribute("aria-invalid", "true");
+    expect(submit).not.toHaveBeenCalled();
+  });
+  it("replaces a prefilled income without appending old digits", async () => {
+    const submit = vi.fn().mockResolvedValue(undefined);
+    render(<QualificationWizard userId="client" initialData={standard} onSubmit={submit} />);
+    for (let i = 0; i < 3; i++) await next();
+    const input = screen.getByLabelText(/total monthly household income/);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "1234.50" } });
+    fireEvent.blur(input);
+    await next();
+    await next();
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() =>
+      expect(submit).toHaveBeenCalledWith(expect.objectContaining({ monthly_income: 1234.5 })),
+    );
   });
 });

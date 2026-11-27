@@ -30,11 +30,12 @@ function MoneyInput({
   invalid: boolean;
 }) {
   const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState("");
   const amount = Number(value);
-  const display =
+  const formatted =
     value === "" || value == null
       ? ""
-      : !focused && Number.isFinite(amount)
+      : Number.isFinite(amount)
         ? amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         : String(value);
   return (
@@ -46,12 +47,18 @@ function MoneyInput({
         inputMode="decimal"
         aria-invalid={invalid}
         aria-describedby={`${id}-hint`}
-        value={display}
-        onFocus={() => setFocused(true)}
+        value={focused ? draft : formatted}
+        onFocus={() => {
+          setDraft(formatted);
+          setFocused(true);
+        }}
         onBlur={() => setFocused(false)}
         onChange={(e) => {
           const v = e.target.value.replace(/,/g, "");
-          if (/^\d*\.?\d{0,2}$/.test(v)) onChange(v);
+          if (/^\d*\.?\d{0,2}$/.test(v)) {
+            setDraft(e.target.value);
+            onChange(v);
+          }
         }}
       />
     </div>

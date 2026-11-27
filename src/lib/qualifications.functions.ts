@@ -99,6 +99,7 @@ export const listQualifications = createServerFn({ method: "POST" })
       .replace(/[^\p{L}\p{N}@+\s_.-]/gu, " ")
       .replace(/[_%]/g, " ")
       .trim();
+    const conditions: string[] = [];
     if (search) {
       const ids: string[] = [];
       for (let offset = 0; ; offset += 1000) {
@@ -112,16 +113,17 @@ export const listQualifications = createServerFn({ method: "POST" })
         ids.push(...(users.data ?? []).map((u) => u.id));
         if ((users.data ?? []).length < 1000) break;
       }
-      query = query.or(
-        ["name", "last_name", "email", "phone"]
+      conditions.push(
+        `or(${["name", "last_name", "email", "phone"]
           .map((k) => `data->>${k}.ilike.%${search}%`)
           .concat(ids.length ? [`user_id.in.(${ids.join(",")})`] : [])
-          .join(","),
+          .join(",")})`,
       );
     }
     if (data.type === "voucher") query = query.eq("data->>has_voucher", "true");
     if (data.type === "standard")
-      query = query.or("data->>has_voucher.neq.true,data->>has_voucher.is.null");
+      conditions.push("or(data->>has_voucher.neq.true,data->>has_voucher.is.null)");
+    if (conditions.length) query = query.or(`and(${conditions.join(",")})`);
     if (data.type === "walkin") query = query.is("user_id", null);
     if (data.dateFrom) query = query.gte("updated_at", `${data.dateFrom}T00:00:00Z`);
     if (data.dateTo) query = query.lte("updated_at", `${data.dateTo}T23:59:59.999Z`);
