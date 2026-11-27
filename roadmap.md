@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Qualifications: exact shared schema, additive audit/access migration, secure client/staff functions and atomic reassignment
+- [ ] Qualifications: shared wizard/details/meta, client/staff pages, menu and dashboard integration
+- [ ] Qualifications: validation/permission tests and browser verification; no PDF or showing creation
 - [x] Dynamic role/module catalog, verified session helpers, permission-aware sidebar and explicit property/category/module route gates
 - [x] Roles/users management with server-authorized transactional writes, permission-rule SQL assertions with rolled-back fixtures, and form/regression tests
 - [x] Isolated roles/users forms at 1280/573/390 widths, actual guest route blocking and apartment browsing, existing property/category/account regression tests
