@@ -1,7 +1,8 @@
 # Roadmap
-- [ ] Dynamic role/module catalog, verified session helpers, permission-aware sidebar and route gates
-- [ ] Roles and users management with server-authorized writes and security-rule tests
-- [ ] Verify roles/users live flows and preserve existing property/category/account behavior
+- [x] Dynamic role/module catalog, verified session helpers, permission-aware sidebar and explicit property/category/module route gates
+- [x] Roles/users management with server-authorized transactional writes, permission-rule SQL assertions with rolled-back fixtures, and form/regression tests
+- [x] Isolated roles/users forms at 1280/573/390 widths, actual guest route blocking and apartment browsing, existing property/category/account regression tests
+- [ ] Verify signed-in /admin/roles and /admin/users create/edit/delete including Auth operations — blocked: user-managed Supabase cannot supply a signed-in test session
 - [x] IconPicker wired into the category form and list: picker replaces the icon text field, list and /apartments pills render the saved glyph; 96 tests and browser checks at 1280/390 confirm icons, trigger styling, and no overflow
 - [x] Reusable searchable IconPicker with all/property scopes, selection, outside/Escape dismissal; six tests and isolated tablet/mobile checks verify all 162 CDN glyphs and interaction behavior
 - [x] Category list with joined property counts, shared new/edit form, guarded saves, confirmed deletion, and protected nested routes

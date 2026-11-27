@@ -27,7 +27,7 @@ function setup() {
     const admin = createRoute({ getParentRoute: () => root, path: "admin", component: Outlet });
     const properties = createRoute({ getParentRoute: () => admin, path: "properties", component: Outlet });
     const propertyChildren = ["/", "new", "$id/edit"].map((path) => createRoute({ getParentRoute: () => properties, path, component: () => <div data-testid="page-content">Page content</div> }));
-    const paths = ["categories", "clients", "showings", "users"];
+    const paths = ["categories", "clients", "showings", "users", "roles"];
     const children = paths.map((path) => createRoute({ getParentRoute: () => admin, path, component: () => <div data-testid="page-content">Page content</div> }));
     const publicPages = ["/", "apartments", "dashboard", "profile", "login", "register", "forgot-password", "reset-password"].map((path) => createRoute({ getParentRoute: () => root, path, component: () => <><SiteHeader /><div data-testid="page-content">Public or account content</div></> }));
     const router = createRouter({ routeTree: root.addChildren([admin.addChildren([properties.addChildren(propertyChildren), ...children]), ...publicPages]), history: createMemoryHistory({ initialEntries: ["/"] }) });
@@ -36,6 +36,15 @@ function setup() {
 }
 
 describe("site-wide administrator navigation", () => {
+  it("limits module users to permitted menu items without property administration", async () => {
+    Object.assign(mocks.state, { profile: { name: "Adviser", role: "adviser" }, modules: ["clients", "showings"] });
+    setup();
+    await screen.findByTestId("page-content");
+    expect(screen.getByRole("complementary", { name: "Admin sidebar" })).toBeInTheDocument();
+    for (const name of ["Home", "Apartments", "Dashboard", "Clients", "Showings"]) expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    for (const name of ["Properties", "Categories", "Users", "Roles & Permissions"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Public navigation" })).not.toBeInTheDocument();
+  });
   it("retains one sidebar across public, account, and all admin pages", async () => {
     const router = setup();
     await screen.findByTestId("page-content");
