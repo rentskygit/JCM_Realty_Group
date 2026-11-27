@@ -1,4 +1,8 @@
 # Roadmap
+- [ ] Showings: exact requested migration and security checks without changing existing policies/functions
+- [ ] Showings: client eligibility, reservation/rescheduling/deletion, dashboard and account menu
+- [ ] Showings: module-authorized staff list, quick creation, filters and client detail
+- [ ] Showings: rule tests, database verification and browser checks
 - [x] Profile: account menu everywhere, personal metadata/email changes, password and account cards
 - [x] Clients: additive managed-field protection, filtered list, verified assignments and permission-aware UI
 - [x] Profile/Clients: 188 tests, rolled-back database assertions, isolated desktop/mobile profile/email/assignment/menu checks and actual guest blocking
