@@ -49,6 +49,56 @@ export type Database = {
           },
         ]
       }
+      modules: {
+        Row: {
+          created_at: string
+          description: string | null
+          icon: string | null
+          is_active: boolean
+          key: string
+          name: string
+          parent_key: string | null
+          path: string | null
+          show_in_menu: boolean
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          is_active?: boolean
+          key: string
+          name: string
+          parent_key?: string | null
+          path?: string | null
+          show_in_menu?: boolean
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          is_active?: boolean
+          key?: string
+          name?: string
+          parent_key?: string | null
+          path?: string | null
+          show_in_menu?: boolean
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "modules_parent_key_fkey"
+            columns: ["parent_key"]
+            isOneToOne: false
+            referencedRelation: "modules"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           assigned_adviser_id: string | null
@@ -535,6 +585,69 @@ export type Database = {
           },
         ]
       }
+      role_modules: {
+        Row: {
+          created_at: string
+          module_key: string
+          role: string
+        }
+        Insert: {
+          created_at?: string
+          module_key: string
+          role: string
+        }
+        Update: {
+          created_at?: string
+          module_key?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_modules_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "modules"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "role_modules_role_fkey"
+            columns: ["role"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
+      roles: {
+        Row: {
+          created_at: string
+          description: string | null
+          is_active: boolean
+          is_system: boolean
+          name: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          is_active?: boolean
+          is_system?: boolean
+          name: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          is_active?: boolean
+          is_system?: boolean
+          name?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       showings: {
         Row: {
           created_at: string | null
@@ -583,6 +696,38 @@ export type Database = {
           },
         ]
       }
+      user_module_overrides: {
+        Row: {
+          created_at: string
+          granted: boolean
+          module_key: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          granted: boolean
+          module_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted?: boolean
+          module_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_module_overrides_module_key_fkey"
+            columns: ["module_key"]
+            isOneToOne: false
+            referencedRelation: "modules"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -605,7 +750,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "user_roles_role_fkey"
+            columns: ["role"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
     }
     Views: {
@@ -624,12 +777,15 @@ export type Database = {
         Args: { p_amenities: string[]; p_payload: Json; p_utilities: string[] }
         Returns: string
       }
+      has_module: { Args: { _module: string; _uid: string }; Returns: boolean }
+      has_role: { Args: { _role: string; _uid: string }; Returns: boolean }
       is_admin:
         | { Args: never; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
       is_staff:
         | { Args: never; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
+      my_modules: { Args: never; Returns: string[] }
       save_property_form: {
         Args: {
           p_amenities: string[]

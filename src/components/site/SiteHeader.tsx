@@ -8,9 +8,9 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 const linkCls = "text-sm font-medium text-muted-foreground transition-colors hover:text-foreground";
 
 export function SiteHeader() {
-  const { user, profile, loading, signOut } = useAuth();
+  const { user, profile, loading, modules, signOut } = useAuth();
 
-  if (showAdministratorLayout(Boolean(user), profile?.role, loading)) return null;
+  if (showAdministratorLayout(Boolean(user), profile?.role, loading, modules)) return null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">

@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, LayoutDashboard, Building2, Layers, Users, CalendarDays, UserCog, PanelLeftClose, PanelLeftOpen, ArrowLeft, Menu, LogOut } from "lucide-react";
+import { Home, LayoutDashboard, Building2, Layers, Users, CalendarDays, UserCog, ShieldCheck, PanelLeftClose, PanelLeftOpen, ArrowLeft, Menu, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/useAuth";
 import { isAdminPage } from "@/lib/navigation-layout";
+import { canManageProperties } from "@/lib/admin-properties";
 
 const items = [
   { title: "Home", to: "/", Icon: Home },
@@ -15,18 +16,24 @@ const items = [
   { title: "Clients", to: "/admin/clients", Icon: Users },
   { title: "Showings", to: "/admin/showings", Icon: CalendarDays },
   { title: "Users", to: "/admin/users", Icon: UserCog },
+  { title: "Roles & Permissions", to: "/admin/roles", Icon: ShieldCheck },
 ] as const;
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, signOut, modules = [] } = useAuth();
+  const admin = canManageProperties((profile?.role ?? "").split(",").map((role) => role.trim()));
+  const visibleItems = items.filter((item) => {
+    if (item.to === "/admin/properties" || item.to === "/admin/categories") return admin;
+    return !item.to.startsWith("/admin/") || admin || modules.includes(item.to.slice(7));
+  });
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const adminPage = isAdminPage(pathname);
   const name = profile?.name || user?.email || "Administrator";
   const navigation = (mini: boolean) => <div className="flex h-full min-h-0 flex-col">
     <Link to="/" className="px-4 py-7 text-base font-bold" title="JCM Realty Group" onClick={() => setOpen(false)}>{mini ? "JCM" : "JCM Realty Group"}</Link>
-    <nav className="flex-1 space-y-1 px-2" aria-label="Administration">{items.map(({ title, to, Icon }) => <Button key={to} asChild variant="ghost" className={`h-11 w-full justify-start hover:bg-muted ${mini ? "px-3" : "px-4"}`}>
+    <nav className="flex-1 space-y-1 px-2" aria-label="Administration">{visibleItems.map(({ title, to, Icon }) => <Button key={to} asChild variant="ghost" className={`h-11 w-full justify-start hover:bg-muted ${mini ? "px-3" : "px-4"}`}>
       <Link to={to} activeOptions={{ exact: to !== "/admin/properties" && to !== "/apartments" && to !== "/admin/categories" }} activeProps={{ className: "bg-muted font-bold" }} aria-label={title} title={title} onClick={() => setOpen(false)}><Icon />{!mini && title}</Link>
     </Button>)}</nav>
     <div className="border-t border-border p-4"><div className="flex items-center gap-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">{name.charAt(0).toUpperCase()}</span>{!mini && <span className="truncate text-sm font-medium" title={name}>{name}</span>}</div><Button asChild variant="link" className="mt-3 h-auto p-0"><Link to="/" aria-label="Back to site" title="Back to site" onClick={() => setOpen(false)}><ArrowLeft />{!mini && "Back to site"}</Link></Button><Button variant="ghost" className="mt-3 w-full justify-start px-0" aria-label="Sign out" title="Sign out" onClick={() => { setOpen(false); void signOut(); }}><LogOut />{!mini && "Sign out"}</Button></div>
