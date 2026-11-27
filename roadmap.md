@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Restrict only the selected role and role-permission read rules; verify scoped access and update their finding statuses
 - [x] Showings: requested migration, restricted new trigger function, retained original index and existing policies/functions; additive service-only staff RPCs
 - [x] Showings: qualification eligibility, reservation/rescheduling/deletion, dashboard count and client account menu
 - [x] Showings: module-authorized staff list, quick creation, URL filters, client detail and shared Clients option readers
