@@ -45,3 +45,5 @@ use the editor.
 - Keep the controlled IconPicker reusable with its Bootstrap icon catalog in a browser-safe module; the root head loads the shared CDN stylesheet once, and unsupported catalog aliases map to existing glyphs without changing saved values.
 - Role/user mutations use a service-role-only transactional RPC after caller-scoped module authorization; a shared transaction lock serializes privilege changes and protects administrator invariants, and Auth API failures remain explicit and retryable.
 - Qualifications use the shared declarative schema for wizard, details and server validation; caller-scoped reads/writes protect ownership, while module-verified staff reassignment uses an atomic service-only RPC to avoid partial overwrites.
+- Share AccountMenu across public and administrator headers; personal profile writes use caller-scoped server validation while Supabase Auth owns metadata, passwords and confirmed email changes.
+- Clients list/status filtering and assignment use service-only SQL functions after caller-scoped module verification; pagination happens in SQL and assignment validates roles and references atomically.

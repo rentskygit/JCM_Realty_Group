@@ -1,0 +1,418 @@
+import { useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { UserPlus, FileCheck2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import { clientsQuery, agentsQuery, clientPropertiesQuery } from "@/lib/clients-query";
+import { assignClient } from "@/lib/clients.functions";
+import {
+  clientsFilters,
+  defaultClientsFilters,
+  formatClientPhone,
+  roleLabel,
+  assignmentInput,
+  type ClientsFilters,
+  type ClientRow,
+} from "@/lib/clients";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+function Initial({ name }: { name: string | null }) {
+  return (
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-muted-foreground">
+      {(name || "U").charAt(0).toUpperCase()}
+    </span>
+  );
+}
+const statusStyles = {
+  new: "border-border bg-muted text-muted-foreground",
+  qualified: "border-success/20 bg-success/10 text-success",
+  showing: "border-warning-border bg-warning text-warning-foreground",
+  application: "border-brand-blue/20 bg-brand-blue/10 text-brand-blue",
+};
+function FilterSelect({
+  id,
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0 space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id} className="h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-w-[min(36rem,calc(100vw-2rem))]">{children}</SelectContent>
+      </Select>
+    </div>
+  );
+}
+export function ClientsPage({ filters }: { filters: ClientsFilters }) {
+  const { data } = useSuspenseQuery(clientsQuery(filters));
+  const { data: agents } = useSuspenseQuery(agentsQuery);
+  const { data: properties } = useSuspenseQuery(clientPropertiesQuery);
+  const { hasModule } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const assign = useServerFn(assignClient);
+  const [draft, setDraft] = useState(filters);
+  const [selected, setSelected] = useState<ClientRow | null>(null);
+  const [agentId, setAgentId] = useState("unassigned");
+  const [propertyId, setPropertyId] = useState("unassigned");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  function open(client: ClientRow) {
+    setSelected(client);
+    setAgentId(client.assigned_adviser_id ?? "unassigned");
+    setPropertyId(client.property_of_interest_id ?? "unassigned");
+    setError("");
+  }
+  async function save() {
+    if (!selected) return;
+    const input = assignmentInput.safeParse({
+      clientId: selected.id,
+      agentId: agentId === "unassigned" ? null : agentId,
+      propertyId: propertyId === "unassigned" ? null : propertyId,
+    });
+    if (!input.success) {
+      setError("Please select a valid agent and property.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await assign({ data: input.data });
+      toast.success("Client assignment updated");
+      await qc.invalidateQueries({ queryKey: ["clients"] });
+      setSelected(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save assignment.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  function apply() {
+    const parsed = clientsFilters.safeParse({ ...draft, page: 1 });
+    if (!parsed.success) {
+      toast.error("Please check the filters.");
+      return;
+    }
+    void navigate({ to: "/admin/clients", search: parsed.data });
+  }
+  const pages = Math.max(1, Math.ceil(data.total / 20));
+  return (
+    <div>
+      <h1 className="mb-8 text-3xl">Client Management</h1>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          apply();
+        }}
+        className="mb-8 border-y border-border py-6"
+      >
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="space-y-2">
+            <Label htmlFor="client-search">Search</Label>
+            <Input
+              id="client-search"
+              className="h-11"
+              maxLength={100}
+              placeholder="Name or email..."
+              value={draft.search}
+              onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
+            />
+          </div>
+          <FilterSelect
+            id="client-status"
+            label="Status"
+            value={draft.status}
+            onChange={(v) => setDraft((d) => ({ ...d, status: v as ClientsFilters["status"] }))}
+          >
+            {(["all", "new", "qualified", "showing", "application"] as const).map((v) => (
+              <SelectItem key={v} value={v}>
+                {v.charAt(0).toUpperCase() + v.slice(1)}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+          <FilterSelect
+            id="client-agent"
+            label="Agent"
+            value={draft.agent}
+            onChange={(v) => setDraft((d) => ({ ...d, agent: v }))}
+          >
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="unassigned">Unassigned</SelectItem>
+            {agents.map((a) => (
+              <SelectItem key={a.id} value={a.id}>
+                {a.name || a.email} ({a.roles.map(roleLabel).join(", ")})
+              </SelectItem>
+            ))}
+          </FilterSelect>
+          <FilterSelect
+            id="client-property"
+            label="Property"
+            value={draft.property}
+            onChange={(v) => setDraft((d) => ({ ...d, property: v }))}
+          >
+            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="unassigned">Unassigned</SelectItem>
+            {properties.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.address} — {p.unit_type}
+              </SelectItem>
+            ))}
+          </FilterSelect>
+        </div>
+        <div className="mt-5 flex gap-3">
+          <Button type="submit">
+            <Search />
+            Filter
+          </Button>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => {
+              setDraft(defaultClientsFilters);
+              void navigate({ to: "/admin/clients", search: defaultClientsFilters });
+            }}
+          >
+            <X />
+            Clear
+          </Button>
+        </div>
+      </form>
+      <div className="mb-5 flex items-center gap-3">
+        <h2 className="text-xl">All clients</h2>
+        <Badge variant="secondary">{data.total}</Badge>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-border bg-muted">
+            <tr>
+              {[
+                "Client",
+                "Email",
+                "Phone",
+                "Status",
+                "Property of interest",
+                "Assigned agent",
+                "Actions",
+              ].map((v) => (
+                <th key={v} className="whitespace-nowrap p-4 font-medium">
+                  {v}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((c) => (
+              <tr key={c.id} className="border-b border-border last:border-0">
+                <td className="p-4">
+                  <div className="flex min-w-40 items-center gap-3">
+                    <Initial name={c.name} />
+                    <span className="font-medium">{c.name || "—"}</span>
+                  </div>
+                </td>
+                <td className="max-w-56 break-all p-4">{c.email || "—"}</td>
+                <td className="whitespace-nowrap p-4">{formatClientPhone(c.phone)}</td>
+                <td className="p-4">
+                  <Badge variant="outline" className={statusStyles[c.status]}>
+                    {c.status.charAt(0).toUpperCase() + c.status.slice(1)}
+                  </Badge>
+                </td>
+                <td className="min-w-44 p-4">
+                  {c.property ? `${c.property.address} — ${c.property.unit_type}` : "—"}
+                </td>
+                <td className="min-w-44 p-4">
+                  {c.agent ? (
+                    <div className="flex items-center gap-3">
+                      <Initial name={c.agent.name} />
+                      <span>{c.agent.name || "—"}</span>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">Not assigned</span>
+                  )}
+                </td>
+                <td className="p-4">
+                  <div className="flex gap-2">
+                    {hasModule("clients_assign") && (
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        title="Assign"
+                        aria-label={`Assign ${c.name || "client"}`}
+                        onClick={() => open(c)}
+                      >
+                        <UserPlus />
+                      </Button>
+                    )}
+                    {c.qualification_id && hasModule("qualifications") && (
+                      <Button asChild size="icon" variant="ghost">
+                        <Link
+                          to="/admin/qualifications/$id"
+                          params={{ id: c.qualification_id }}
+                          aria-label="View qualification"
+                          title="View qualification"
+                        >
+                          <FileCheck2 />
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {!data.rows.length && (
+              <tr>
+                <td colSpan={7} className="p-12 text-center text-muted-foreground">
+                  No clients match the current filters.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-5 flex items-center justify-between gap-4 text-sm">
+        <span>
+          Page {filters.page} of {pages}
+        </span>
+        <div className="flex gap-2">
+          <Button
+            size="icon"
+            variant="outline"
+            title="Previous page"
+            aria-label="Previous page"
+            disabled={filters.page <= 1}
+            onClick={() =>
+              void navigate({
+                to: "/admin/clients",
+                search: { ...filters, page: filters.page - 1 },
+              })
+            }
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            title="Next page"
+            aria-label="Next page"
+            disabled={filters.page >= pages}
+            onClick={() =>
+              void navigate({
+                to: "/admin/clients",
+                search: { ...filters, page: filters.page + 1 },
+              })
+            }
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      </div>
+      <Dialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => {
+          if (!open && !saving) setSelected(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign client</DialogTitle>
+            <DialogDescription>
+              Assigning an agent and/or property of interest to {selected?.name || "this client"}.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+            className="space-y-5"
+          >
+            <FilterSelect id="assign-agent" label="Agent" value={agentId} onChange={setAgentId}>
+              <SelectItem value="unassigned">— Not assigned —</SelectItem>
+              {selected?.agent && !agents.some((a) => a.id === selected.agent?.id) && (
+                <SelectItem value={selected.agent.id}>
+                  {selected.agent.name || "Current agent"} (not eligible)
+                </SelectItem>
+              )}
+              {agents.map((a) => (
+                <SelectItem key={a.id} value={a.id} className="whitespace-normal">
+                  {a.name} — {a.email} ({a.roles.map(roleLabel).join(", ")})
+                </SelectItem>
+              ))}
+            </FilterSelect>
+            {!agents.length && (
+              <p className="text-sm text-muted-foreground">
+                No users with Admin, Super Admin, Manager, or Adviser role exist yet.
+              </p>
+            )}
+            <FilterSelect
+              id="assign-property"
+              label="Property of interest"
+              value={propertyId}
+              onChange={setPropertyId}
+            >
+              <SelectItem value="unassigned">— Not assigned —</SelectItem>
+              {selected?.property && !properties.some((p) => p.id === selected.property?.id) && (
+                <SelectItem value={selected.property.id}>
+                  {selected.property.address} — {selected.property.unit_type} (current)
+                </SelectItem>
+              )}
+              {properties.map((p) => (
+                <SelectItem key={p.id} value={p.id} className="whitespace-normal">
+                  {p.address} — {p.unit_type}, {p.city}
+                </SelectItem>
+              ))}
+            </FilterSelect>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={() => setSelected(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving…" : "Save assignment"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -21,6 +21,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/useAuth";
 import { isAdminPage } from "@/lib/navigation-layout";
 import { canManageProperties } from "@/lib/admin-properties";
+import { AccountMenu } from "@/components/site/AccountMenu";
 
 const items = [
   { title: "Home", to: "/", Icon: Home },
@@ -93,11 +94,26 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             {name.charAt(0).toUpperCase()}
           </span>
           {!mini && (
-            <span className="truncate text-sm font-medium" title={name}>
-              {name}
-            </span>
+            <div className="min-w-0">
+              <span className="block truncate text-sm font-medium" title={name}>
+                {name}
+              </span>
+              <span className="block truncate text-xs text-muted-foreground" title={user?.email}>
+                {user?.email}
+              </span>
+            </div>
           )}
         </div>
+        <Button asChild variant="link" className="mt-3 h-auto p-0">
+          <Link
+            to="/profile"
+            aria-label="My profile"
+            title="My profile"
+            onClick={() => setOpen(false)}
+          >
+            {mini ? <UserCog /> : "My profile"}
+          </Link>
+        </Button>
         <Button asChild variant="link" className="mt-3 h-auto p-0">
           <Link
             to="/"
@@ -111,7 +127,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </Button>
         <Button
           variant="ghost"
-          className="mt-3 w-full justify-start px-0"
+          className="mt-3 w-full justify-start px-0 text-destructive hover:text-destructive"
           aria-label="Sign out"
           title="Sign out"
           onClick={() => {
@@ -156,6 +172,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </Button>
           {adminPage && <span className="text-sm text-muted-foreground">Administration</span>}
+          <div className="ml-auto">
+            <AccountMenu />
+          </div>
         </header>
         <main className={adminPage ? "min-w-0 p-4 sm:p-8" : "min-w-0"}>{children}</main>
       </div>

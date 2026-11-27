@@ -12,9 +12,24 @@ async function readProfile(id: string) {
     supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", id),
   ]);
-  return { data: details.data ? { ...details.data, role: roles.data?.map((r) => r.role).join(", ") || "client" } : null, error: details.error || roles.error };
+  return {
+    data: details.data
+      ? { ...details.data, role: roles.data?.map((r) => r.role).join(", ") || "client" }
+      : null,
+    error: details.error || roles.error,
+  };
 }
-type AuthState = { user: User | null; profile: Profile | null; modules: string[]; isSuperAdmin: boolean; isAdmin: boolean; hasModule: (key: string) => boolean; loading: boolean; signOut: () => Promise<void>; refreshProfile: () => Promise<void> };
+type AuthState = {
+  user: User | null;
+  profile: Profile | null;
+  modules: string[];
+  isSuperAdmin: boolean;
+  isAdmin: boolean;
+  hasModule: (key: string) => boolean;
+  loading: boolean;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+};
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -26,51 +41,99 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const router = useRouter();
   async function refreshProfile() {
-    const { data: { user: current } } = await supabase.auth.getUser();
+    const {
+      data: { user: current },
+    } = await supabase.auth.getUser();
     if (!current) return;
-    const [{ data, error }, permissions] = await Promise.all([readProfile(current.id), supabase.rpc("my_modules")]);
-    if (error) { toast.error("Couldn't load your profile"); return; }
+    setUser(current);
+    const [{ data, error }, permissions] = await Promise.all([
+      readProfile(current.id),
+      supabase.rpc("my_modules"),
+    ]);
+    if (error) {
+      toast.error("Couldn't load your profile");
+      return;
+    }
     setProfile(data);
-    setModules(permissions.error ? [] : permissions.data ?? []);
+    setModules(permissions.error ? [] : (permissions.data ?? []));
   }
   useEffect(() => {
     let alive = true;
     let version = 0;
     async function sync() {
       const v = ++version;
-      const { data: { user: current } } = await supabase.auth.getUser();
+      const {
+        data: { user: current },
+      } = await supabase.auth.getUser();
       if (!alive || v !== version) return;
       setUser(current);
       if (current) {
-        const [{ data, error }, permissions] = await Promise.all([readProfile(current.id), supabase.rpc("my_modules")]);
+        const [{ data, error }, permissions] = await Promise.all([
+          readProfile(current.id),
+          supabase.rpc("my_modules"),
+        ]);
         if (!alive || v !== version) return;
         setProfile(data);
-        setModules(permissions.error ? [] : permissions.data ?? []);
+        setModules(permissions.error ? [] : (permissions.data ?? []));
         if (permissions.error) toast.error("Couldn't load your permissions");
         if (error) toast.error("Couldn't load your profile");
-      } else { setProfile(null); setModules([]); }
+      } else {
+        setProfile(null);
+        setModules([]);
+      }
       setLoading(false);
     }
     void sync();
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED", "PASSWORD_RECOVERY"].includes(event)) return;
-      if (event === "SIGNED_OUT") { setUser(null); setProfile(null); setModules([]); }
-      setTimeout(() => { void sync(); void router.invalidate(); }, 0);
+      if (event === "SIGNED_OUT") {
+        setUser(null);
+        setProfile(null);
+        setModules([]);
+      }
+      setTimeout(() => {
+        void sync();
+        void router.invalidate();
+      }, 0);
     });
-    return () => { alive = false; data.subscription.unsubscribe(); };
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
   }, [router]);
   async function signOut() {
     await qc.cancelQueries();
     qc.clear();
     const { error } = await supabase.auth.signOut();
-    if (error) { toast.error(error.message); return; }
-    setUser(null); setProfile(null); setModules([]);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setUser(null);
+    setProfile(null);
+    setModules([]);
     await navigate({ to: "/", replace: true });
   }
   const roles = (profile?.role ?? "").split(",").map((role) => role.trim());
   const isSuperAdmin = Boolean(user) && roles.includes("super_admin");
   const isAdmin = isSuperAdmin || (Boolean(user) && roles.includes("admin"));
-  return <AuthContext.Provider value={{ user, profile, modules, isSuperAdmin, isAdmin, hasModule: (key) => Boolean(user) && (isAdmin || modules.includes(key)), loading, signOut, refreshProfile }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        modules,
+        isSuperAdmin,
+        isAdmin,
+        hasModule: (key) => Boolean(user) && (isAdmin || modules.includes(key)),
+        loading,
+        signOut,
+        refreshProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

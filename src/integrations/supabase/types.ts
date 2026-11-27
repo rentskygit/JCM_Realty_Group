@@ -790,6 +790,15 @@ export type Database = {
         }
         Returns: string[]
       }
+      assign_client: {
+        Args: {
+          p_actor: string
+          p_agent_id: string
+          p_client_id: string
+          p_property_id: string
+        }
+        Returns: undefined
+      }
       create_property_form: {
         Args: { p_amenities: string[]; p_payload: Json; p_utilities: string[] }
         Returns: string
@@ -802,6 +811,17 @@ export type Database = {
       is_staff:
         | { Args: never; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
+      list_clients_page: {
+        Args: {
+          p_actor: string
+          p_agent?: string
+          p_page?: number
+          p_property?: string
+          p_search?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
       manage_access: {
         Args: { p_action: string; p_actor: string; p_data: Json }
         Returns: Json
