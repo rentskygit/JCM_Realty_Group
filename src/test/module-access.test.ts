@@ -16,7 +16,7 @@ describe("dynamic module rules", () => {
   it("redirects to the first permitted menu module", () => {
     expect(firstModuleRoute(["showings", "clients"])).toBe("/admin/clients");
     expect(firstModuleRoute(["roles"])).toBe("/admin/roles");
-    expect(firstModuleRoute(["qualifications"])).toBe("/dashboard");
+    expect(firstModuleRoute(["qualifications"])).toBe("/admin/qualifications");
   });
   it("generates lowercase underscore slugs from names", () =>
     expect(roleSlug("  Gestión de Clientes  ")).toBe("gestion_de_clientes"));

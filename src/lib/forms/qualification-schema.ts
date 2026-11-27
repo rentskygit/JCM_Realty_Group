@@ -39,7 +39,7 @@ const int = (v: unknown) => {
   return Number.isNaN(n) ? 0 : n;
 };
 export const hasVoucher = (d: QualData) =>
-  d.has_voucher === true || d.has_voucher === "true" || d.has_voucher === 1 || d.has_voucher === "1";
+  d["has_voucher"] === true || d["has_voucher"] === "true" || d["has_voucher"] === 1 || d["has_voucher"] === "1";
 
 const YES_NO = ["Yes", "No"];
 const COUNT_1_10 = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "+10"];
@@ -96,10 +96,10 @@ export const HOUSING_AUTHORITIES = [
   "Other Massachusetts Housing Authority",
 ];
 
-const peopleIsOne = (d: QualData) => str(d.people_count) === "1";
+const peopleIsOne = (d: QualData) => str(d["people_count"]) === "1";
 const allAdults = (d: QualData) => {
-  const ac = int(d.adults_count);
-  return ac > 0 && ac === int(d.people_count);
+  const ac = int(d["adults_count"]);
+  return ac > 0 && ac === int(d["people_count"]);
 };
 
 // ---------- páginas ----------
@@ -167,7 +167,7 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
       },
       pet_type_other: {
         type: "text", label: "What type of pet do you have?", required: true,
-        visible: (d) => str(d.pet_type) === "Other",
+        visible: (d) => str(d["pet_type"]) === "Other",
       },
     },
   },
@@ -191,7 +191,7 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
       minors_ages: {
         type: "text", label: "Please provide the ages of all minors under 18.", required: true,
         help: "Separated by comma (e.g. 3, 7, 12)",
-        visible: (d) => !peopleIsOne(d) && !allAdults(d) && str(d.minors_count) !== "",
+        visible: (d) => !peopleIsOne(d) && !allAdults(d) && str(d["minors_count"]) !== "",
       },
     },
   },
@@ -206,7 +206,7 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
       },
       employed_count: {
         type: "select", label: "How many adults are currently employed?", required: true,
-        options: COUNT_1_10, visible: (d) => str(d.all_adults_employed) === "No",
+        options: COUNT_1_10, visible: (d) => str(d["all_adults_employed"]) === "No",
       },
       monthly_income: {
         type: "number", label: "What is the total monthly household income?", required: true,
@@ -218,7 +218,7 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
       },
       income_other_explanation: {
         type: "text", label: "Please explain:", required: true,
-        visible: (d) => Array.isArray(d.income_verification) && d.income_verification.includes("Other"),
+        visible: (d) => Array.isArray(d["income_verification"]) && d["income_verification"].includes("Other"),
       },
     },
   },
@@ -233,22 +233,22 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
         label: "Do you have a Social Security Number (SSN) or an Individual Taxpayer Identification Number (ITIN)?",
         required: true,
         options: ["Yes, I have an SSN", "Yes, I have an ITIN", "No, I have neither", "I am an international student"],
-        visible: (d) => str(d.credit_score) === "No Credit History",
+        visible: (d) => str(d["credit_score"]) === "No Credit History",
       },
       can_provide_references: { type: "select", label: "Can you provide landlord references?", required: true, options: YES_NO },
       references_explanation: {
         type: "textarea", label: "If not, please explain why.", required: true, rows: 3,
-        visible: (d) => str(d.can_provide_references) === "No",
+        visible: (d) => str(d["can_provide_references"]) === "No",
       },
       had_eviction: { type: "select", label: "Have you ever had an eviction?", required: true, options: YES_NO },
       eviction_explanation: {
         type: "textarea", label: "If yes, please explain", required: true, rows: 3,
-        visible: (d) => str(d.had_eviction) === "Yes",
+        visible: (d) => str(d["had_eviction"]) === "Yes",
       },
       housing_court_history: { type: "select", label: "Do you have any Housing Court history?", required: true, options: YES_NO },
       housing_court_explanation: {
         type: "textarea", label: "If yes, please explain", required: true, rows: 3,
-        visible: (d) => str(d.housing_court_history) === "Yes",
+        visible: (d) => str(d["housing_court_history"]) === "Yes",
       },
       outstanding_debts: {
         type: "select", label: "Do you have any outstanding debts, accounts in collections, or unpaid bills?",
@@ -256,12 +256,12 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
       },
       outstanding_debts_explanation: {
         type: "textarea", label: "If yes, please explain", required: true, rows: 3,
-        visible: (d) => str(d.outstanding_debts) === "Yes",
+        visible: (d) => str(d["outstanding_debts"]) === "Yes",
       },
       felony_convictions: { type: "select", label: "Do you have any felony convictions?", required: true, options: YES_NO },
       felony_explanation: {
         type: "textarea", label: "If yes, please explain", required: true, rows: 3,
-        visible: (d) => str(d.felony_convictions) === "Yes",
+        visible: (d) => str(d["felony_convictions"]) === "Yes",
       },
       background_notes: { type: "textarea", label: "Notes", rows: 3 },
     },
@@ -294,7 +294,7 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
       },
       members_explanation: {
         type: "textarea", label: "If no, please explain:", required: true, rows: 3,
-        visible: (d) => str(d.all_members_on_voucher) === "No",
+        visible: (d) => str(d["all_members_on_voucher"]) === "No",
       },
       head_of_household_working: {
         type: "select", label: "Is the head of household (voucher holder) currently working?",
@@ -310,7 +310,7 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
       },
       authority_other_explanation: {
         type: "textarea", label: "If other, please specify:", required: true, rows: 3,
-        visible: (d) => str(d.housing_authority) === "Other Massachusetts Housing Authority",
+        visible: (d) => str(d["housing_authority"]) === "Other Massachusetts Housing Authority",
       },
       voucher_notes: { type: "textarea", label: "Notes", rows: 3 },
     },
@@ -333,11 +333,11 @@ export const QUALIFICATION_PAGES: Record<PageKey, PageDef> = {
       schedule_now: { type: "select", label: "Would you like to schedule a showing now?", required: true, options: YES_NO },
       showing_date: {
         type: "date", label: "Select the day of your showing:", required: true, minToday: true,
-        visible: (d) => str(d.schedule_now) === "Yes",
+        visible: (d) => str(d["schedule_now"]) === "Yes",
       },
       showing_time: {
         type: "select", label: "Select the time available for the showing:", required: true,
-        options: SHOWING_TIMES, visible: (d) => str(d.schedule_now) === "Yes",
+        options: SHOWING_TIMES, visible: (d) => str(d["schedule_now"]) === "Yes",
       },
     },
   },
@@ -353,12 +353,12 @@ export const isFieldVisible = (field: FieldDef, d: QualData) => (field.visible ?
 // Opciones que dependen de otras respuestas
 export function filteredOptions(key: string, field: FieldDef, d: QualData): string[] {
   let opts = [...(field.options ?? [])];
-  const pc = parseInt(str(d.people_count), 10);
+  const pc = parseInt(str(d["people_count"]), 10);
   if ((key === "adults_count" || key === "minors_count" || key === "employed_count") && pc > 0) {
     opts = opts.filter((o) => Number.isNaN(parseInt(o, 10)) || parseInt(o, 10) <= pc);
   }
   if (key === "minors_count") {
-    const ac = parseInt(str(d.adults_count), 10);
+    const ac = parseInt(str(d["adults_count"]), 10);
     if (!Number.isNaN(ac) && !Number.isNaN(pc) && pc >= ac) {
       opts = opts.filter((o) => Number.isNaN(parseInt(o, 10)) || parseInt(o, 10) <= pc - ac);
     }
@@ -432,7 +432,7 @@ export function cleanQualificationData(d: QualData): QualData {
   return out;
 }
 
-export const qualificationFullName = (d: QualData) => `${str(d.name)} ${str(d.last_name)}`.trim();
+export const qualificationFullName = (d: QualData) => `${str(d["name"])} ${str(d["last_name"])}`.trim();
 
 // Busca la definición de un campo en cualquier página
 export function findField(key: string): FieldDef | undefined {

@@ -809,6 +809,16 @@ export type Database = {
         }
         Returns: string
       }
+      save_staff_qualification: {
+        Args: {
+          p_actor: string
+          p_confirm_overwrite?: boolean
+          p_data: Json
+          p_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

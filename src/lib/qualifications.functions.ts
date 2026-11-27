@@ -1,0 +1,218 @@
+import { createServerFn, createMiddleware } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  qualificationDataInput,
+  qualificationFilters,
+  serverToday,
+  validatedQualification,
+} from "@/lib/qualification-validation";
+import type { Json } from "@/integrations/supabase/types";
+const idInput = z.object({ id: z.uuid() });
+const writeInput = z.object({ userId: z.uuid().nullable(), data: qualificationDataInput });
+const staff = createMiddleware({ type: "function" })
+  .middleware([requireSupabaseAuth])
+  .server(async ({ context, next }) => {
+    const access = await context.supabase.rpc("has_module", {
+      _uid: context.userId,
+      _module: "qualifications",
+    });
+    if (access.error || !access.data) throw new Error("Access denied");
+    return next();
+  });
+const projection =
+  "id,user_id,data,created_at,submitted_at,updated_at,last_edited_by,applicant:profiles!qualifications_user_id_fkey(name,email),editor:profiles!qualifications_last_edited_by_fkey(name)" as const;
+export const getMyQualification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const result = await context.supabase
+      .from("qualifications")
+      .select(projection)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (result.error) throw new Error("Couldn't load your qualification.");
+    // A client cannot enumerate staff profiles. Resolve only the editor of their verified owned row.
+    if (result.data?.last_edited_by && !result.data.editor) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const editor = await supabaseAdmin
+        .from("profiles")
+        .select("name")
+        .eq("id", result.data.last_edited_by)
+        .maybeSingle();
+      if (editor.error) throw new Error("Couldn't load the last editor.");
+      return { ...result.data, editor: editor.data };
+    }
+    return result.data;
+  });
+export const saveMyQualification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: { data: Record<string, unknown> }) =>
+    z.object({ data: qualificationDataInput }).parse(v),
+  )
+  .handler(async ({ data, context }) => {
+    const payload = validatedQualification(data.data, serverToday()) as Json;
+    const existing = await context.supabase
+      .from("qualifications")
+      .select("id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (existing.error) throw new Error("Couldn't load your qualification.");
+    if (existing.data) {
+      const saved = await context.supabase
+        .from("qualifications")
+        .update({ data: payload, last_edited_by: context.userId })
+        .eq("id", existing.data.id)
+        .eq("user_id", context.userId)
+        .select("id")
+        .single();
+      if (saved.error) throw new Error("Couldn't save your qualification. Please try again.");
+      return saved.data.id;
+    }
+    const inserted = await context.supabase
+      .from("qualifications")
+      .insert({ user_id: context.userId, data: payload, last_edited_by: context.userId })
+      .select("id")
+      .single();
+    if (!inserted.error) return inserted.data.id;
+    if (inserted.error.code === "23505") {
+      const saved = await context.supabase
+        .from("qualifications")
+        .update({ data: payload, last_edited_by: context.userId })
+        .eq("user_id", context.userId)
+        .select("id")
+        .single();
+      if (!saved.error) return saved.data.id;
+    }
+    throw new Error("Couldn't save your qualification. Please try again.");
+  });
+export const listQualifications = createServerFn({ method: "POST" })
+  .middleware([staff])
+  .inputValidator((v: unknown) => qualificationFilters.parse(v))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let query = supabaseAdmin
+      .from("qualifications")
+      .select(projection, { count: "exact" })
+      .order("updated_at", { ascending: false })
+      .order("id");
+    const search = data.search
+      .replace(/[^\p{L}\p{N}@+\s_.-]/gu, " ")
+      .replace(/[_%]/g, " ")
+      .trim();
+    if (search) {
+      const ids: string[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const users = await supabaseAdmin
+          .from("profiles")
+          .select("id")
+          .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
+          .order("id")
+          .range(offset, offset + 999);
+        if (users.error) throw new Error("Couldn't search applicants.");
+        ids.push(...(users.data ?? []).map((u) => u.id));
+        if ((users.data ?? []).length < 1000) break;
+      }
+      query = query.or(
+        ["name", "last_name", "email", "phone"]
+          .map((k) => `data->>${k}.ilike.%${search}%`)
+          .concat(ids.length ? [`user_id.in.(${ids.join(",")})`] : [])
+          .join(","),
+      );
+    }
+    if (data.type === "voucher") query = query.eq("data->>has_voucher", "true");
+    if (data.type === "standard")
+      query = query.or("data->>has_voucher.neq.true,data->>has_voucher.is.null");
+    if (data.type === "walkin") query = query.is("user_id", null);
+    if (data.dateFrom) query = query.gte("updated_at", `${data.dateFrom}T00:00:00Z`);
+    if (data.dateTo) query = query.lte("updated_at", `${data.dateTo}T23:59:59.999Z`);
+    const result = await query.range((data.page - 1) * 20, data.page * 20 - 1);
+    if (result.error) throw new Error("Couldn't load qualifications.");
+    return { rows: result.data ?? [], total: result.count ?? 0 };
+  });
+export const getQualification = createServerFn({ method: "POST" })
+  .middleware([staff])
+  .inputValidator((v: unknown) => idInput.parse(v))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin
+      .from("qualifications")
+      .select(projection)
+      .eq("id", data.id)
+      .single();
+    if (result.error) throw new Error("Qualification not found.");
+    return result.data;
+  });
+export const listClientUsers = createServerFn({ method: "POST" })
+  .middleware([staff])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const ids: string[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const roles = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "client")
+        .order("user_id")
+        .range(offset, offset + 999);
+      if (roles.error) throw new Error("Couldn't load client roles.");
+      ids.push(...(roles.data ?? []).map((r) => r.user_id));
+      if ((roles.data ?? []).length < 1000) break;
+    }
+    const clients: { id: string; name: string | null; email: string | null }[] = [];
+    for (let offset = 0; offset < ids.length; offset += 200) {
+      const result = await supabaseAdmin
+        .from("profiles")
+        .select("id,name,email")
+        .in("id", ids.slice(offset, offset + 200));
+      if (result.error) throw new Error("Couldn't load clients.");
+      clients.push(...(result.data ?? []));
+    }
+    return clients.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+  });
+export const checkUserQualification = createServerFn({ method: "POST" })
+  .middleware([staff])
+  .inputValidator((v: unknown) => z.object({ userId: z.uuid() }).parse(v))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin
+      .from("qualifications")
+      .select("id")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (result.error) throw new Error("Couldn't check this user's qualification.");
+    return result.data?.id ?? null;
+  });
+export const createQualification = createServerFn({ method: "POST" })
+  .middleware([staff])
+  .inputValidator((v: unknown) => writeInput.parse(v))
+  .handler(async ({ data, context }) => {
+    const payload = validatedQualification(data.data, serverToday()) as Json;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.rpc("save_staff_qualification", {
+      p_actor: context.userId,
+      p_id: null as unknown as string,
+      p_user_id: data.userId as unknown as string,
+      p_data: payload,
+      p_confirm_overwrite: false,
+    });
+    if (result.error) throw new Error(result.error.message);
+    return result.data;
+  });
+export const updateQualification = createServerFn({ method: "POST" })
+  .middleware([staff])
+  .inputValidator((v: unknown) =>
+    writeInput.extend({ id: z.uuid(), confirmOverwrite: z.boolean() }).parse(v),
+  )
+  .handler(async ({ data, context }) => {
+    const payload = validatedQualification(data.data, serverToday()) as Json;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.rpc("save_staff_qualification", {
+      p_actor: context.userId,
+      p_id: data.id,
+      p_user_id: data.userId as unknown as string,
+      p_data: payload,
+      p_confirm_overwrite: data.confirmOverwrite,
+    });
+    if (result.error) throw new Error(result.error.message);
+    return result.data;
+  });

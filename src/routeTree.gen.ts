@@ -19,21 +19,33 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedQualificationsRouteImport } from './routes/_authenticated/qualifications'
 import { Route as ApartmentsIndexRouteImport } from './routes/apartments.index'
 import { Route as ApartmentsSlugRouteImport } from './routes/apartments.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin.categories'
 import { Route as AuthenticatedAdminClientsRouteImport } from './routes/_authenticated/admin.clients'
 import { Route as AuthenticatedAdminPropertiesRouteImport } from './routes/_authenticated/admin.properties'
+import { Route as AuthenticatedAdminQualificationsRouteImport } from './routes/_authenticated/admin.qualifications'
 import { Route as AuthenticatedAdminRolesRouteImport } from './routes/_authenticated/admin.roles'
 import { Route as AuthenticatedAdminShowingsRouteImport } from './routes/_authenticated/admin.showings'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
+import { Route as AuthenticatedQualificationsIndexRouteImport } from './routes/_authenticated/qualifications.index'
+import { Route as AuthenticatedQualificationsIdRouteImport } from './routes/_authenticated/qualifications.$id'
+import { Route as AuthenticatedQualificationsNewRouteImport } from './routes/_authenticated/qualifications.new'
 import { Route as AuthenticatedAdminCategoriesIndexRouteImport } from './routes/_authenticated/admin.categories.index'
 import { Route as AuthenticatedAdminCategoriesNewRouteImport } from './routes/_authenticated/admin.categories.new'
 import { Route as AuthenticatedAdminPropertiesIndexRouteImport } from './routes/_authenticated/admin.properties.index'
 import { Route as AuthenticatedAdminPropertiesNewRouteImport } from './routes/_authenticated/admin.properties.new'
+import { Route as AuthenticatedAdminQualificationsIndexRouteImport } from './routes/_authenticated/admin.qualifications.index'
+import { Route as AuthenticatedAdminQualificationsIdRouteImport } from './routes/_authenticated/admin.qualifications.$id'
+import { Route as AuthenticatedAdminQualificationsNewRouteImport } from './routes/_authenticated/admin.qualifications.new'
+import { Route as AuthenticatedQualificationsIdIndexRouteImport } from './routes/_authenticated/qualifications.$id.index'
+import { Route as AuthenticatedQualificationsIdEditRouteImport } from './routes/_authenticated/qualifications.$id.edit'
 import { Route as AuthenticatedAdminCategoriesIdEditRouteImport } from './routes/_authenticated/admin.categories.$id.edit'
 import { Route as AuthenticatedAdminPropertiesIdEditRouteImport } from './routes/_authenticated/admin.properties.$id.edit'
+import { Route as AuthenticatedAdminQualificationsIdIndexRouteImport } from './routes/_authenticated/admin.qualifications.$id.index'
+import { Route as AuthenticatedAdminQualificationsIdEditRouteImport } from './routes/_authenticated/admin.qualifications.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -84,6 +96,12 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedQualificationsRoute =
+  AuthenticatedQualificationsRouteImport.update({
+    id: '/qualifications',
+    path: '/qualifications',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApartmentsIndexRoute = ApartmentsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -117,6 +135,12 @@ const AuthenticatedAdminPropertiesRoute =
     path: '/properties',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminQualificationsRoute =
+  AuthenticatedAdminQualificationsRouteImport.update({
+    id: '/qualifications',
+    path: '/qualifications',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminRolesRoute = AuthenticatedAdminRolesRouteImport.update({
   id: '/roles',
   path: '/roles',
@@ -133,6 +157,24 @@ const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedQualificationsIndexRoute =
+  AuthenticatedQualificationsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedQualificationsRoute,
+  } as any)
+const AuthenticatedQualificationsIdRoute =
+  AuthenticatedQualificationsIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedQualificationsRoute,
+  } as any)
+const AuthenticatedQualificationsNewRoute =
+  AuthenticatedQualificationsNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthenticatedQualificationsRoute,
+  } as any)
 const AuthenticatedAdminCategoriesIndexRoute =
   AuthenticatedAdminCategoriesIndexRouteImport.update({
     id: '/',
@@ -157,6 +199,36 @@ const AuthenticatedAdminPropertiesNewRoute =
     path: '/new',
     getParentRoute: () => AuthenticatedAdminPropertiesRoute,
   } as any)
+const AuthenticatedAdminQualificationsIndexRoute =
+  AuthenticatedAdminQualificationsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAdminQualificationsRoute,
+  } as any)
+const AuthenticatedAdminQualificationsIdRoute =
+  AuthenticatedAdminQualificationsIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AuthenticatedAdminQualificationsRoute,
+  } as any)
+const AuthenticatedAdminQualificationsNewRoute =
+  AuthenticatedAdminQualificationsNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthenticatedAdminQualificationsRoute,
+  } as any)
+const AuthenticatedQualificationsIdIndexRoute =
+  AuthenticatedQualificationsIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedQualificationsIdRoute,
+  } as any)
+const AuthenticatedQualificationsIdEditRoute =
+  AuthenticatedQualificationsIdEditRouteImport.update({
+    id: '/edit',
+    path: '/edit',
+    getParentRoute: () => AuthenticatedQualificationsIdRoute,
+  } as any)
 const AuthenticatedAdminCategoriesIdEditRoute =
   AuthenticatedAdminCategoriesIdEditRouteImport.update({
     id: '/$id/edit',
@@ -169,6 +241,18 @@ const AuthenticatedAdminPropertiesIdEditRoute =
     path: '/$id/edit',
     getParentRoute: () => AuthenticatedAdminPropertiesRoute,
   } as any)
+const AuthenticatedAdminQualificationsIdIndexRoute =
+  AuthenticatedAdminQualificationsIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAdminQualificationsIdRoute,
+  } as any)
+const AuthenticatedAdminQualificationsIdEditRoute =
+  AuthenticatedAdminQualificationsIdEditRouteImport.update({
+    id: '/edit',
+    path: '/edit',
+    getParentRoute: () => AuthenticatedAdminQualificationsIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -180,21 +264,33 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/qualifications': typeof AuthenticatedQualificationsRouteWithChildren
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments/': typeof ApartmentsIndexRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/properties': typeof AuthenticatedAdminPropertiesRouteWithChildren
+  '/admin/qualifications': typeof AuthenticatedAdminQualificationsRouteWithChildren
   '/admin/roles': typeof AuthenticatedAdminRolesRoute
   '/admin/showings': typeof AuthenticatedAdminShowingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/qualifications/$id': typeof AuthenticatedQualificationsIdRouteWithChildren
+  '/qualifications/new': typeof AuthenticatedQualificationsNewRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
+  '/qualifications/': typeof AuthenticatedQualificationsIndexRoute
   '/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
+  '/admin/qualifications/$id': typeof AuthenticatedAdminQualificationsIdRouteWithChildren
+  '/admin/qualifications/new': typeof AuthenticatedAdminQualificationsNewRoute
+  '/qualifications/$id/edit': typeof AuthenticatedQualificationsIdEditRoute
   '/admin/categories/': typeof AuthenticatedAdminCategoriesIndexRoute
   '/admin/properties/': typeof AuthenticatedAdminPropertiesIndexRoute
+  '/admin/qualifications/': typeof AuthenticatedAdminQualificationsIndexRoute
+  '/qualifications/$id/': typeof AuthenticatedQualificationsIdIndexRoute
   '/admin/categories/$id/edit': typeof AuthenticatedAdminCategoriesIdEditRoute
   '/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
+  '/admin/qualifications/$id/edit': typeof AuthenticatedAdminQualificationsIdEditRoute
+  '/admin/qualifications/$id/': typeof AuthenticatedAdminQualificationsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -210,13 +306,21 @@ export interface FileRoutesByTo {
   '/admin/roles': typeof AuthenticatedAdminRolesRoute
   '/admin/showings': typeof AuthenticatedAdminShowingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/qualifications/new': typeof AuthenticatedQualificationsNewRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
+  '/qualifications': typeof AuthenticatedQualificationsIndexRoute
   '/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
+  '/admin/qualifications/new': typeof AuthenticatedAdminQualificationsNewRoute
+  '/qualifications/$id/edit': typeof AuthenticatedQualificationsIdEditRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesIndexRoute
   '/admin/properties': typeof AuthenticatedAdminPropertiesIndexRoute
+  '/admin/qualifications': typeof AuthenticatedAdminQualificationsIndexRoute
+  '/qualifications/$id': typeof AuthenticatedQualificationsIdIndexRoute
   '/admin/categories/$id/edit': typeof AuthenticatedAdminCategoriesIdEditRoute
   '/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
+  '/admin/qualifications/$id/edit': typeof AuthenticatedAdminQualificationsIdEditRoute
+  '/admin/qualifications/$id': typeof AuthenticatedAdminQualificationsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -230,21 +334,33 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/qualifications': typeof AuthenticatedQualificationsRouteWithChildren
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments/': typeof ApartmentsIndexRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
   '/_authenticated/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/_authenticated/admin/properties': typeof AuthenticatedAdminPropertiesRouteWithChildren
+  '/_authenticated/admin/qualifications': typeof AuthenticatedAdminQualificationsRouteWithChildren
   '/_authenticated/admin/roles': typeof AuthenticatedAdminRolesRoute
   '/_authenticated/admin/showings': typeof AuthenticatedAdminShowingsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
+  '/_authenticated/qualifications/$id': typeof AuthenticatedQualificationsIdRouteWithChildren
+  '/_authenticated/qualifications/new': typeof AuthenticatedQualificationsNewRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
+  '/_authenticated/qualifications/': typeof AuthenticatedQualificationsIndexRoute
   '/_authenticated/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/_authenticated/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
+  '/_authenticated/admin/qualifications/$id': typeof AuthenticatedAdminQualificationsIdRouteWithChildren
+  '/_authenticated/admin/qualifications/new': typeof AuthenticatedAdminQualificationsNewRoute
+  '/_authenticated/qualifications/$id/edit': typeof AuthenticatedQualificationsIdEditRoute
   '/_authenticated/admin/categories/': typeof AuthenticatedAdminCategoriesIndexRoute
   '/_authenticated/admin/properties/': typeof AuthenticatedAdminPropertiesIndexRoute
+  '/_authenticated/admin/qualifications/': typeof AuthenticatedAdminQualificationsIndexRoute
+  '/_authenticated/qualifications/$id/': typeof AuthenticatedQualificationsIdIndexRoute
   '/_authenticated/admin/categories/$id/edit': typeof AuthenticatedAdminCategoriesIdEditRoute
   '/_authenticated/admin/properties/$id/edit': typeof AuthenticatedAdminPropertiesIdEditRoute
+  '/_authenticated/admin/qualifications/$id/edit': typeof AuthenticatedAdminQualificationsIdEditRoute
+  '/_authenticated/admin/qualifications/$id/': typeof AuthenticatedAdminQualificationsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -258,21 +374,33 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/profile'
+    | '/qualifications'
     | '/apartments/$slug'
     | '/apartments/'
     | '/admin/categories'
     | '/admin/clients'
     | '/admin/properties'
+    | '/admin/qualifications'
     | '/admin/roles'
     | '/admin/showings'
     | '/admin/users'
+    | '/qualifications/$id'
+    | '/qualifications/new'
     | '/admin/'
+    | '/qualifications/'
     | '/admin/categories/new'
     | '/admin/properties/new'
+    | '/admin/qualifications/$id'
+    | '/admin/qualifications/new'
+    | '/qualifications/$id/edit'
     | '/admin/categories/'
     | '/admin/properties/'
+    | '/admin/qualifications/'
+    | '/qualifications/$id/'
     | '/admin/categories/$id/edit'
     | '/admin/properties/$id/edit'
+    | '/admin/qualifications/$id/edit'
+    | '/admin/qualifications/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -288,13 +416,21 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/showings'
     | '/admin/users'
+    | '/qualifications/new'
     | '/admin'
+    | '/qualifications'
     | '/admin/categories/new'
     | '/admin/properties/new'
+    | '/admin/qualifications/new'
+    | '/qualifications/$id/edit'
     | '/admin/categories'
     | '/admin/properties'
+    | '/admin/qualifications'
+    | '/qualifications/$id'
     | '/admin/categories/$id/edit'
     | '/admin/properties/$id/edit'
+    | '/admin/qualifications/$id/edit'
+    | '/admin/qualifications/$id'
   id:
     | '__root__'
     | '/'
@@ -307,21 +443,33 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/_authenticated/profile'
+    | '/_authenticated/qualifications'
     | '/apartments/$slug'
     | '/apartments/'
     | '/_authenticated/admin/categories'
     | '/_authenticated/admin/clients'
     | '/_authenticated/admin/properties'
+    | '/_authenticated/admin/qualifications'
     | '/_authenticated/admin/roles'
     | '/_authenticated/admin/showings'
     | '/_authenticated/admin/users'
+    | '/_authenticated/qualifications/$id'
+    | '/_authenticated/qualifications/new'
     | '/_authenticated/admin/'
+    | '/_authenticated/qualifications/'
     | '/_authenticated/admin/categories/new'
     | '/_authenticated/admin/properties/new'
+    | '/_authenticated/admin/qualifications/$id'
+    | '/_authenticated/admin/qualifications/new'
+    | '/_authenticated/qualifications/$id/edit'
     | '/_authenticated/admin/categories/'
     | '/_authenticated/admin/properties/'
+    | '/_authenticated/admin/qualifications/'
+    | '/_authenticated/qualifications/$id/'
     | '/_authenticated/admin/categories/$id/edit'
     | '/_authenticated/admin/properties/$id/edit'
+    | '/_authenticated/admin/qualifications/$id/edit'
+    | '/_authenticated/admin/qualifications/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -406,6 +554,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/qualifications': {
+      id: '/_authenticated/qualifications'
+      path: '/qualifications'
+      fullPath: '/qualifications'
+      preLoaderRoute: typeof AuthenticatedQualificationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/apartments/': {
       id: '/apartments/'
       path: '/'
@@ -448,6 +603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPropertiesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/qualifications': {
+      id: '/_authenticated/admin/qualifications'
+      path: '/qualifications'
+      fullPath: '/admin/qualifications'
+      preLoaderRoute: typeof AuthenticatedAdminQualificationsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/roles': {
       id: '/_authenticated/admin/roles'
       path: '/roles'
@@ -468,6 +630,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users'
       preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/qualifications/': {
+      id: '/_authenticated/qualifications/'
+      path: '/'
+      fullPath: '/qualifications/'
+      preLoaderRoute: typeof AuthenticatedQualificationsIndexRouteImport
+      parentRoute: typeof AuthenticatedQualificationsRoute
+    }
+    '/_authenticated/qualifications/$id': {
+      id: '/_authenticated/qualifications/$id'
+      path: '/$id'
+      fullPath: '/qualifications/$id'
+      preLoaderRoute: typeof AuthenticatedQualificationsIdRouteImport
+      parentRoute: typeof AuthenticatedQualificationsRoute
+    }
+    '/_authenticated/qualifications/new': {
+      id: '/_authenticated/qualifications/new'
+      path: '/new'
+      fullPath: '/qualifications/new'
+      preLoaderRoute: typeof AuthenticatedQualificationsNewRouteImport
+      parentRoute: typeof AuthenticatedQualificationsRoute
     }
     '/_authenticated/admin/categories/': {
       id: '/_authenticated/admin/categories/'
@@ -497,6 +680,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPropertiesNewRouteImport
       parentRoute: typeof AuthenticatedAdminPropertiesRoute
     }
+    '/_authenticated/admin/qualifications/': {
+      id: '/_authenticated/admin/qualifications/'
+      path: '/'
+      fullPath: '/admin/qualifications/'
+      preLoaderRoute: typeof AuthenticatedAdminQualificationsIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminQualificationsRoute
+    }
+    '/_authenticated/admin/qualifications/$id': {
+      id: '/_authenticated/admin/qualifications/$id'
+      path: '/$id'
+      fullPath: '/admin/qualifications/$id'
+      preLoaderRoute: typeof AuthenticatedAdminQualificationsIdRouteImport
+      parentRoute: typeof AuthenticatedAdminQualificationsRoute
+    }
+    '/_authenticated/admin/qualifications/new': {
+      id: '/_authenticated/admin/qualifications/new'
+      path: '/new'
+      fullPath: '/admin/qualifications/new'
+      preLoaderRoute: typeof AuthenticatedAdminQualificationsNewRouteImport
+      parentRoute: typeof AuthenticatedAdminQualificationsRoute
+    }
+    '/_authenticated/qualifications/$id/': {
+      id: '/_authenticated/qualifications/$id/'
+      path: '/'
+      fullPath: '/qualifications/$id/'
+      preLoaderRoute: typeof AuthenticatedQualificationsIdIndexRouteImport
+      parentRoute: typeof AuthenticatedQualificationsIdRoute
+    }
+    '/_authenticated/qualifications/$id/edit': {
+      id: '/_authenticated/qualifications/$id/edit'
+      path: '/edit'
+      fullPath: '/qualifications/$id/edit'
+      preLoaderRoute: typeof AuthenticatedQualificationsIdEditRouteImport
+      parentRoute: typeof AuthenticatedQualificationsIdRoute
+    }
     '/_authenticated/admin/categories/$id/edit': {
       id: '/_authenticated/admin/categories/$id/edit'
       path: '/$id/edit'
@@ -510,6 +728,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/properties/$id/edit'
       preLoaderRoute: typeof AuthenticatedAdminPropertiesIdEditRouteImport
       parentRoute: typeof AuthenticatedAdminPropertiesRoute
+    }
+    '/_authenticated/admin/qualifications/$id/': {
+      id: '/_authenticated/admin/qualifications/$id/'
+      path: '/'
+      fullPath: '/admin/qualifications/$id/'
+      preLoaderRoute: typeof AuthenticatedAdminQualificationsIdIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminQualificationsIdRoute
+    }
+    '/_authenticated/admin/qualifications/$id/edit': {
+      id: '/_authenticated/admin/qualifications/$id/edit'
+      path: '/edit'
+      fullPath: '/admin/qualifications/$id/edit'
+      preLoaderRoute: typeof AuthenticatedAdminQualificationsIdEditRouteImport
+      parentRoute: typeof AuthenticatedAdminQualificationsIdRoute
     }
   }
 }
@@ -554,10 +786,50 @@ const AuthenticatedAdminPropertiesRouteWithChildren =
     AuthenticatedAdminPropertiesRouteChildren,
   )
 
+interface AuthenticatedAdminQualificationsIdRouteChildren {
+  AuthenticatedAdminQualificationsIdEditRoute: typeof AuthenticatedAdminQualificationsIdEditRoute
+  AuthenticatedAdminQualificationsIdIndexRoute: typeof AuthenticatedAdminQualificationsIdIndexRoute
+}
+
+const AuthenticatedAdminQualificationsIdRouteChildren: AuthenticatedAdminQualificationsIdRouteChildren =
+  {
+    AuthenticatedAdminQualificationsIdEditRoute:
+      AuthenticatedAdminQualificationsIdEditRoute,
+    AuthenticatedAdminQualificationsIdIndexRoute:
+      AuthenticatedAdminQualificationsIdIndexRoute,
+  }
+
+const AuthenticatedAdminQualificationsIdRouteWithChildren =
+  AuthenticatedAdminQualificationsIdRoute._addFileChildren(
+    AuthenticatedAdminQualificationsIdRouteChildren,
+  )
+
+interface AuthenticatedAdminQualificationsRouteChildren {
+  AuthenticatedAdminQualificationsIdRoute: typeof AuthenticatedAdminQualificationsIdRouteWithChildren
+  AuthenticatedAdminQualificationsNewRoute: typeof AuthenticatedAdminQualificationsNewRoute
+  AuthenticatedAdminQualificationsIndexRoute: typeof AuthenticatedAdminQualificationsIndexRoute
+}
+
+const AuthenticatedAdminQualificationsRouteChildren: AuthenticatedAdminQualificationsRouteChildren =
+  {
+    AuthenticatedAdminQualificationsIdRoute:
+      AuthenticatedAdminQualificationsIdRouteWithChildren,
+    AuthenticatedAdminQualificationsNewRoute:
+      AuthenticatedAdminQualificationsNewRoute,
+    AuthenticatedAdminQualificationsIndexRoute:
+      AuthenticatedAdminQualificationsIndexRoute,
+  }
+
+const AuthenticatedAdminQualificationsRouteWithChildren =
+  AuthenticatedAdminQualificationsRoute._addFileChildren(
+    AuthenticatedAdminQualificationsRouteChildren,
+  )
+
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRouteWithChildren
   AuthenticatedAdminClientsRoute: typeof AuthenticatedAdminClientsRoute
   AuthenticatedAdminPropertiesRoute: typeof AuthenticatedAdminPropertiesRouteWithChildren
+  AuthenticatedAdminQualificationsRoute: typeof AuthenticatedAdminQualificationsRouteWithChildren
   AuthenticatedAdminRolesRoute: typeof AuthenticatedAdminRolesRoute
   AuthenticatedAdminShowingsRoute: typeof AuthenticatedAdminShowingsRoute
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
@@ -570,6 +842,8 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminClientsRoute: AuthenticatedAdminClientsRoute,
   AuthenticatedAdminPropertiesRoute:
     AuthenticatedAdminPropertiesRouteWithChildren,
+  AuthenticatedAdminQualificationsRoute:
+    AuthenticatedAdminQualificationsRouteWithChildren,
   AuthenticatedAdminRolesRoute: AuthenticatedAdminRolesRoute,
   AuthenticatedAdminShowingsRoute: AuthenticatedAdminShowingsRoute,
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
@@ -579,16 +853,57 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
 const AuthenticatedAdminRouteWithChildren =
   AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
 
+interface AuthenticatedQualificationsIdRouteChildren {
+  AuthenticatedQualificationsIdEditRoute: typeof AuthenticatedQualificationsIdEditRoute
+  AuthenticatedQualificationsIdIndexRoute: typeof AuthenticatedQualificationsIdIndexRoute
+}
+
+const AuthenticatedQualificationsIdRouteChildren: AuthenticatedQualificationsIdRouteChildren =
+  {
+    AuthenticatedQualificationsIdEditRoute:
+      AuthenticatedQualificationsIdEditRoute,
+    AuthenticatedQualificationsIdIndexRoute:
+      AuthenticatedQualificationsIdIndexRoute,
+  }
+
+const AuthenticatedQualificationsIdRouteWithChildren =
+  AuthenticatedQualificationsIdRoute._addFileChildren(
+    AuthenticatedQualificationsIdRouteChildren,
+  )
+
+interface AuthenticatedQualificationsRouteChildren {
+  AuthenticatedQualificationsIdRoute: typeof AuthenticatedQualificationsIdRouteWithChildren
+  AuthenticatedQualificationsNewRoute: typeof AuthenticatedQualificationsNewRoute
+  AuthenticatedQualificationsIndexRoute: typeof AuthenticatedQualificationsIndexRoute
+}
+
+const AuthenticatedQualificationsRouteChildren: AuthenticatedQualificationsRouteChildren =
+  {
+    AuthenticatedQualificationsIdRoute:
+      AuthenticatedQualificationsIdRouteWithChildren,
+    AuthenticatedQualificationsNewRoute: AuthenticatedQualificationsNewRoute,
+    AuthenticatedQualificationsIndexRoute:
+      AuthenticatedQualificationsIndexRoute,
+  }
+
+const AuthenticatedQualificationsRouteWithChildren =
+  AuthenticatedQualificationsRoute._addFileChildren(
+    AuthenticatedQualificationsRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedQualificationsRoute: typeof AuthenticatedQualificationsRouteWithChildren
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedQualificationsRoute:
+    AuthenticatedQualificationsRouteWithChildren,
 }
 
 const AuthenticatedRouteRouteWithChildren =
