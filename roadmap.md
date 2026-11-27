@@ -1,7 +1,8 @@
 # Roadmap
-- [ ] Profile: account menu everywhere, personal metadata/email changes, password and account cards
-- [ ] Clients: additive managed-field protection, filtered list, verified assignments and permission-aware UI
-- [ ] Profile/Clients: tests, database assertions and browser verification
+- [x] Profile: account menu everywhere, personal metadata/email changes, password and account cards
+- [x] Clients: additive managed-field protection, filtered list, verified assignments and permission-aware UI
+- [x] Profile/Clients: 188 tests, rolled-back database assertions, isolated desktop/mobile profile/email/assignment/menu checks and actual guest blocking
+- [ ] Verify signed-in profile/email confirmation and real Clients listing/assignment — blocked: external Supabase cannot supply a signed-in session; secure email-change setting and delivery remain unverified
 - [x] Qualifications: supplied schema with index-access syntax compatibility, additive audit/access migration, secure client/staff functions and atomic reassignment
 - [x] Qualifications: shared wizard/details/meta, client/staff pages, menu and dashboard integration
 - [x] Qualifications: 170 tests, rolled-back SQL permission assertions, isolated standard/voucher flows at 1280/573/390 and guest blocking on all eight URLs; no PDF or showing creation

@@ -363,8 +363,8 @@ export function ProfilePage() {
               <Field
                 label="Current password"
                 type="password"
-              id="email-current-password"
-              registration={verification.register("current")}
+                id="email-current-password"
+                registration={verification.register("current")}
                 error={verification.formState.errors.current?.message}
                 autoComplete="current-password"
                 maxLength={128}

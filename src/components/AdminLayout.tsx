@@ -104,7 +104,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             </div>
           )}
         </div>
-        <Button asChild variant="link" className="mt-3 h-auto p-0">
+        <div className="flex flex-col items-start gap-3 pt-3">
+        <Button asChild variant="link" className="h-auto p-0">
           <Link
             to="/profile"
             aria-label="My profile"
@@ -114,7 +115,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             {mini ? <UserCog /> : "My profile"}
           </Link>
         </Button>
-        <Button asChild variant="link" className="mt-3 h-auto p-0">
+        <Button asChild variant="link" className="h-auto p-0">
           <Link
             to="/"
             aria-label="Back to site"
@@ -125,6 +126,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             {!mini && "Back to site"}
           </Link>
         </Button>
+        </div>
         <Button
           variant="ghost"
           className="mt-3 w-full justify-start px-0 text-destructive hover:text-destructive"
