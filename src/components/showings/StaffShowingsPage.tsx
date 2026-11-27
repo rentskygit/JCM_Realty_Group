@@ -13,6 +13,7 @@ import { showingClientsQuery, showingAgentsQuery } from "@/lib/showings-query";
 import {
   showingClientsFilters,
   clientShowingsFilters,
+  STAFF_SHOWINGS_PAGE_SIZE,
   type ShowingClientsFilters,
 } from "@/lib/showings";
 import { ShowingSelect, ShowingPagination } from "./ShowingControls";
@@ -197,7 +198,7 @@ export function StaffShowingsPage({ filters }: { filters: ShowingClientsFilters 
       <ShowingPagination
         page={filters.page}
         total={data.total}
-        size={20}
+        size={STAFF_SHOWINGS_PAGE_SIZE}
         onPage={(v) => void navigate({ to: "/admin/showings", search: { ...filters, page: v } })}
       />
       {newShowing && <QuickShowingDialog open onClose={() => setNewShowing(false)} />}

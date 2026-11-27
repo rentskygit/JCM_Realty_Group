@@ -1,8 +1,9 @@
 # Roadmap
-- [ ] Showings: exact requested migration and security checks without changing existing policies/functions
-- [ ] Showings: client eligibility, reservation/rescheduling/deletion, dashboard and account menu
-- [ ] Showings: module-authorized staff list, quick creation, filters and client detail
-- [ ] Showings: rule tests, database verification and browser checks
+- [x] Showings: requested migration, restricted new trigger function, retained original index and existing policies/functions; additive service-only staff RPCs
+- [x] Showings: qualification eligibility, reservation/rescheduling/deletion, dashboard count and client account menu
+- [x] Showings: module-authorized staff list, quick creation, URL filters, client detail and shared Clients option readers
+- [x] Showings: 217 tests, rolled-back SQL permission assertions, actual guest modal/return links and isolated status/create/readback/calendar checks at 1280/573/390; no fixtures remain and build OK
+- [ ] Verify real signed-in Showings scheduling/list/reschedule/delete, staff management, and post-login return — blocked: external Supabase cannot supply a signed-in session; ten pre-existing security warnings remain unchanged
 - [x] Profile: account menu everywhere, personal metadata/email changes, password and account cards
 - [x] Clients: additive managed-field protection, filtered list, verified assignments and permission-aware UI
 - [x] Profile/Clients: 188 tests, rolled-back database assertions, isolated desktop/mobile profile/email/assignment/menu checks and actual guest blocking

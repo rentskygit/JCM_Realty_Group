@@ -12,6 +12,7 @@ import {
   assertShowingDate,
   assertShowingDelete,
   canReschedule,
+  MY_SHOWINGS_PAGE_SIZE,
 } from "@/lib/showings";
 const idInput = z.object({ id: z.uuid() });
 const propertyInput = z.object({ propertyId: z.uuid() });
@@ -83,7 +84,7 @@ export const listMyShowings = createServerFn({ method: "POST" })
         .order("showing_date", { ascending: false })
         .order("time_order", { ascending: false })
         .order("id")
-        .range((data.page - 1) * 15, data.page * 15 - 1),
+        .range((data.page - 1) * MY_SHOWINGS_PAGE_SIZE, data.page * MY_SHOWINGS_PAGE_SIZE - 1),
       fullDates(context.supabase, context.userId),
     ]);
     if (r.error) throw new Error(r.error.message);

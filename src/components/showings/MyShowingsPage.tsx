@@ -9,7 +9,13 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { myShowingsQuery } from "@/lib/showings-query";
 import { rescheduleMyShowing, deleteMyShowing } from "@/lib/showings.functions";
-import { canReschedule, formatShowing, scheduleInput, type Showing } from "@/lib/showings";
+import {
+  canReschedule,
+  formatShowing,
+  scheduleInput,
+  MY_SHOWINGS_PAGE_SIZE,
+  type Showing,
+} from "@/lib/showings";
 import { sortImages } from "@/lib/apartment-detail";
 import { resolveImageUrl } from "@/lib/properties";
 import {
@@ -154,7 +160,7 @@ export function MyShowingsPage({ page }: { page: number }) {
         <ShowingPagination
           page={page}
           total={data.total}
-          size={15}
+          size={MY_SHOWINGS_PAGE_SIZE}
           onPage={(v) => void navigate({ to: "/showings", search: { page: v } })}
         />
       </main>

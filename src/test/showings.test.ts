@@ -12,8 +12,16 @@ import {
   clientShowingsFilters,
   safeShowingReturn,
   formatShowing,
+  MY_SHOWINGS_PAGE_SIZE,
+  STAFF_SHOWINGS_PAGE_SIZE,
 } from "@/lib/showings";
 describe("Showing business rules", () => {
+  it("paginates personal showings by fifteen", () => {
+    expect(MY_SHOWINGS_PAGE_SIZE).toBe(15);
+  });
+  it("paginates staff clients by twenty", () => {
+    expect(STAFF_SHOWINGS_PAGE_SIZE).toBe(20);
+  });
   it("has exactly the thirteen hourly slots from 8 AM to 8 PM", () => {
     expect(SHOWING_TIMES).toEqual([
       "8:00 AM",

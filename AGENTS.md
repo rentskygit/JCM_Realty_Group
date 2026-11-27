@@ -48,3 +48,4 @@ use the editor.
 - Share AccountMenu across public and administrator headers; personal profile writes use caller-scoped server validation while Supabase Auth owns metadata, passwords and confirmed email changes.
 - Clients list/status filtering and assignment use service-only SQL functions after caller-scoped module verification; pagination happens in SQL and assignment validates roles and references atomically.
 - Showings share date/time validation and dialogs; personal actions use caller-scoped RLS, while module-authorized staff mutations use a service-only transactional RPC that checks assignment and all-access deletion without weakening existing policies.
+- Clients and Showings reuse server-only agent/property option readers behind their own module middleware so shared dropdown data never expands either module's access.

@@ -1,0 +1,76 @@
+-- Isolated assertions: all data changes roll back; no Auth account is modified.
+CREATE FUNCTION pg_temp.expect_showing_error(actor uuid, action text, payload jsonb, message text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+ BEGIN PERFORM public.manage_showing_staff(actor,action,payload);
+ EXCEPTION WHEN OTHERS THEN IF position(message IN sqlerrm)=0 THEN RAISE EXCEPTION 'Unexpected error: %',sqlerrm; END IF; RETURN; END;
+ RAISE EXCEPTION 'Expected showing denial: %',message;
+END $$;
+DO $$
+DECLARE actor uuid; client uuid; property uuid; sid uuid; sid2 uuid; day date:=(now() at time zone 'America/New_York')::date+10; result jsonb; payload jsonb; original_created timestamptz;
+BEGIN
+ SELECT id INTO actor FROM public.profiles ORDER BY id LIMIT 1;
+ SELECT id INTO client FROM public.profiles WHERE id<>actor ORDER BY id LIMIT 1;
+ SELECT id INTO property FROM public.properties ORDER BY id LIMIT 1;
+ IF client IS NULL OR property IS NULL THEN RAISE EXCEPTION 'Need two profiles and one property'; END IF;
+ BEGIN
+ PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+ DELETE FROM public.user_roles WHERE user_id IN(actor,client);
+ DELETE FROM public.user_module_overrides WHERE user_id IN(actor,client);
+ INSERT INTO public.user_roles(user_id,role) VALUES(actor,'manager'),(client,'client');
+ DELETE FROM public.showings WHERE user_id=client;
+ DELETE FROM public.qualifications WHERE user_id=client;
+ UPDATE public.properties SET status='active' WHERE id=property;
+ UPDATE public.profiles SET name='Showing assertion fixture',assigned_adviser_id=NULL WHERE id=client;
+ payload:=jsonb_build_object('userId',client,'propertyId',property,'date',day,'time','9:00 AM');
+ sid:=public.manage_showing_staff(actor,'create',payload);
+ sid2:=public.manage_showing_staff(actor,'create',payload||'{"time":"10:00 AM","status":"confirmed"}'::jsonb);
+ PERFORM public.manage_showing_staff(actor,'create',payload||'{"time":"11:00 AM","status":"cancelled"}'::jsonb);
+ PERFORM pg_temp.expect_showing_error(actor,'create',payload,'already has 3 showings');
+ IF (SELECT time_order FROM public.showings WHERE id=sid2) <= (SELECT time_order FROM public.showings WHERE id=sid) THEN RAISE EXCEPTION 'Time ordering failed'; END IF;
+ IF (SELECT status FROM public.showings WHERE id=sid)<>'pending' THEN RAISE EXCEPTION 'Default pending status failed'; END IF;
+ result:=public.list_showing_clients_page(actor,'Showing assertion fixture','unassigned',3,'latest',1);
+ IF (result->>'total')::int<>1 OR (result->'rows'->0->>'total')::int<>3 THEN RAISE EXCEPTION 'Client aggregation filters failed'; END IF;
+ SELECT created_at INTO original_created FROM public.showings WHERE id=sid;
+ PERFORM public.manage_showing_staff(actor,'status',jsonb_build_object('id',sid,'status','completed'));
+ PERFORM public.manage_showing_staff(actor,'reschedule',jsonb_build_object('id',sid,'date',day+1,'time','8:00 PM'));
+ IF (SELECT created_at FROM public.showings WHERE id=sid) IS DISTINCT FROM original_created THEN RAISE EXCEPTION 'Created date changed'; END IF;
+ PERFORM pg_temp.expect_showing_error(actor,'reschedule',jsonb_build_object('id',sid,'date',day-100,'time','8:00 AM'),'must be today or later');
+ DELETE FROM public.user_roles WHERE user_id=actor;
+ INSERT INTO public.user_roles(user_id,role) VALUES(actor,'adviser');
+ PERFORM pg_temp.expect_showing_error(actor,'status',jsonb_build_object('id',sid,'status','confirmed'),'assigned clients');
+ result:=public.list_showing_clients_page(actor,'Showing assertion fixture','all',1,'latest',1);
+ IF (result->>'total')::int<>0 THEN RAISE EXCEPTION 'Unassigned client leaked'; END IF;
+ UPDATE public.profiles SET assigned_adviser_id=actor WHERE id=client;
+ PERFORM public.manage_showing_staff(actor,'status',jsonb_build_object('id',sid,'status','confirmed'));
+ PERFORM pg_temp.expect_showing_error(actor,'delete',jsonb_build_object('id',sid),'All access');
+ UPDATE public.profiles SET assigned_adviser_id=actor WHERE id=actor;
+ PERFORM pg_temp.expect_showing_error(actor,'create',payload||jsonb_build_object('userId',actor),'Client role');
+ result:=public.list_showing_clients_page(actor,'Showing assertion fixture','all',1,'latest',1);
+ IF (result->>'total')::int<>1 THEN RAISE EXCEPTION 'Assigned client missing'; END IF;
+ IF has_function_privilege('authenticated','public.manage_showing_staff(uuid,text,jsonb)','EXECUTE') OR has_function_privilege('anon','public.list_showing_clients_page(uuid,text,text,integer,text,integer)','EXECUTE') THEN RAISE EXCEPTION 'Privileged RPC exposed'; END IF;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',client)::text,true);
+ SET LOCAL ROLE authenticated;
+ BEGIN INSERT INTO public.showings(user_id,property_id,showing_date,showing_time) VALUES(client,property,day+2,'8:00 AM'); RAISE EXCEPTION 'Missing qualification allowed'; EXCEPTION WHEN OTHERS THEN IF position('complete your qualification' IN sqlerrm)=0 THEN RAISE; END IF; END;
+ BEGIN UPDATE public.showings SET status='completed' WHERE id=sid; RAISE EXCEPTION 'Client changed status'; EXCEPTION WHEN OTHERS THEN IF position('only change the date and time' IN sqlerrm)=0 THEN RAISE; END IF; END;
+ BEGIN UPDATE public.showings SET notes='New note' WHERE id=sid; RAISE EXCEPTION 'Client changed notes'; EXCEPTION WHEN OTHERS THEN IF position('only change the date and time' IN sqlerrm)=0 THEN RAISE; END IF; END;
+ BEGIN INSERT INTO public.showings(user_id,property_id,showing_date,showing_time) VALUES(actor,property,day+2,'8:00 AM'); RAISE EXCEPTION 'Client inserted another owner'; EXCEPTION WHEN OTHERS THEN IF position('only manage your own showings' IN sqlerrm)=0 THEN RAISE; END IF; END;
+ RESET ROLE;
+ PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+ INSERT INTO public.qualifications(user_id,data) VALUES(client,'{"schedule_now":"No"}');
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',client)::text,true);
+ SET LOCAL ROLE authenticated;
+ INSERT INTO public.showings(user_id,property_id,showing_date,showing_time,status) VALUES(client,property,day+2,'8:00 AM','confirmed') RETURNING id INTO sid2;
+ IF (SELECT status FROM public.showings WHERE id=sid2)<>'pending' THEN RAISE EXCEPTION 'Client overrode pending status'; END IF;
+ UPDATE public.showings SET showing_time='9:00 AM' WHERE id=sid2;
+ BEGIN UPDATE public.showings SET showing_date=day-100 WHERE id=sid2; RAISE EXCEPTION 'Client scheduled past date'; EXCEPTION WHEN OTHERS THEN IF position('must be today or later' IN sqlerrm)=0 THEN RAISE; END IF; END;
+ RESET ROLE;
+ PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
+ UPDATE public.showings SET status='completed' WHERE id=sid2;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',client)::text,true);
+ SET LOCAL ROLE authenticated;
+ BEGIN UPDATE public.showings SET showing_time='10:00 AM' WHERE id=sid2; RAISE EXCEPTION 'Completed client showing rescheduled'; EXCEPTION WHEN OTHERS THEN IF position('no longer be rescheduled' IN sqlerrm)=0 THEN RAISE; END IF; END;
+ DELETE FROM public.showings WHERE id=sid2;
+ RESET ROLE;
+ RAISE SQLSTATE 'ZX001' USING MESSAGE='Showing assertions passed';
+ EXCEPTION WHEN SQLSTATE 'ZX001' THEN RAISE NOTICE 'Showing assertions passed; all fixtures rolled back'; END;
+END $$;

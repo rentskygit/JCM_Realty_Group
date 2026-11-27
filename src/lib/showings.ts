@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { SHOWING_TIMES } from "@/lib/forms/qualification-schema";
 export { SHOWING_TIMES };
+export const MY_SHOWINGS_PAGE_SIZE = 15;
+export const STAFF_SHOWINGS_PAGE_SIZE = 20;
 export const STATUS_LABELS = {
   pending: "Pending",
   confirmed: "Confirmed",
