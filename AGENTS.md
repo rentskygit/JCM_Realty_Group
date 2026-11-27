@@ -47,3 +47,4 @@ use the editor.
 - Qualifications use the shared declarative schema for wizard, details and server validation; caller-scoped reads/writes protect ownership, while module-verified staff reassignment uses an atomic service-only RPC to avoid partial overwrites.
 - Share AccountMenu across public and administrator headers; personal profile writes use caller-scoped server validation while Supabase Auth owns metadata, passwords and confirmed email changes.
 - Clients list/status filtering and assignment use service-only SQL functions after caller-scoped module verification; pagination happens in SQL and assignment validates roles and references atomically.
+- Showings share date/time validation and dialogs; personal actions use caller-scoped RLS, while module-authorized staff mutations use a service-only transactional RPC that checks assignment and all-access deletion without weakening existing policies.

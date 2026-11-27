@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, UserRound } from "lucide-react";
+import { CalendarDays, FileCheck2, LayoutDashboard, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +46,22 @@ export function AccountMenu() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        {profile?.role?.split(",").some((role) => role.trim() === "client") && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link to="/showings" search={{ page: 1 }}>
+                <CalendarDays />
+                My Showings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/qualifications">
+                <FileCheck2 />
+                My Qualification
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
           onSelect={() => void signOut()}

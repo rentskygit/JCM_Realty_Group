@@ -23,7 +23,8 @@ describe("App routing", () => {
     ["/admin/categories/new", "/_authenticated/admin/categories/new"],
     ["/admin/categories/example-id/edit", "/_authenticated/admin/categories/$id/edit"],
     ["/admin/clients", "/_authenticated/admin/clients"],
-    ["/admin/showings", "/_authenticated/admin/showings"],
+    ["/admin/showings", "/_authenticated/admin/showings/"],
+    ["/admin/showings/example-id", "/_authenticated/admin/showings/$userId"],
     ["/admin/users", "/_authenticated/admin/users"],
     ["/admin/roles", "/_authenticated/admin/roles"],
   ])("nests %s under the single authenticated admin layout", (path, leaf) => {
@@ -38,6 +39,13 @@ describe("App routing", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const ids = router.matchRoutes("/dashboard").map((match) => match.routeId);
     expect(ids.at(-1)).toBe("/_authenticated/dashboard");
+    expect(ids).not.toContain("/_authenticated/admin");
+  });
+  it("keeps My Showings under authenticated account routes", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const ids = router.matchRoutes("/showings").map((match) => match.routeId);
+    expect(ids).toContain("/_authenticated");
+    expect(ids.at(-1)).toBe("/_authenticated/showings");
     expect(ids).not.toContain("/_authenticated/admin");
   });
 });

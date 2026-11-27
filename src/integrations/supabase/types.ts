@@ -828,9 +828,24 @@ export type Database = {
         }
         Returns: Json
       }
+      list_showing_clients_page: {
+        Args: {
+          p_actor: string
+          p_adviser?: string
+          p_min?: number
+          p_page?: number
+          p_search?: string
+          p_sort?: string
+        }
+        Returns: Json
+      }
       manage_access: {
         Args: { p_action: string; p_actor: string; p_data: Json }
         Returns: Json
+      }
+      manage_showing_staff: {
+        Args: { p_action: string; p_actor: string; p_data: Json }
+        Returns: string
       }
       my_modules: { Args: never; Returns: string[] }
       save_property_form: {
