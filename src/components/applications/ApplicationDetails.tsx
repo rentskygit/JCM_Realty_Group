@@ -3,11 +3,13 @@ import { qualificationDate } from "@/components/qualifications/QualificationDeta
 import {
   APPLICATION_PAGES,
   APPLICATION_PATH,
+  applicationFullName,
   displayAppValue,
   isAppFieldVisible,
   type AppData,
 } from "@/lib/forms/application-schema";
 import type { ApplicationRecord } from "@/lib/application-validation";
+import { PrintableDocument, type PrintSection } from "@/components/print/PrintableDocument";
 
 export function ApplicantTypeBadge({ data }: { data: AppData }) {
   const type = data["applicant_type"];
@@ -100,5 +102,56 @@ export function ApplicationMeta({
         </div>
       </dl>
     </aside>
+  );
+}
+
+function applicationPrintSections(data: AppData): PrintSection[] {
+  return APPLICATION_PATH.map((p) => {
+    const page = APPLICATION_PAGES[p];
+    return {
+      title: page.title,
+      fields: Object.entries(page.fields)
+        .filter(
+          ([key, f]) =>
+            f.type !== "heading" &&
+            isAppFieldVisible(f, data) &&
+            data[key] != null &&
+            data[key] !== "" &&
+            data[key] !== false,
+        )
+        .map(([key, f]) => {
+          const value = displayAppValue(f, data[key]);
+          return {
+            label: f.label ?? key,
+            value,
+            long: f.type === "textarea" || f.type === "single_check" || value.length > 60,
+          };
+        }),
+    };
+  });
+}
+
+export function applicationPrintName(a: ApplicationRecord) {
+  return applicationFullName(a.data) || a.applicant?.name || "Applicant";
+}
+
+export function ApplicationPrint({ application: a }: { application: ApplicationRecord }) {
+  const type = a.data["applicant_type"];
+  return (
+    <PrintableDocument
+      docType="Rental Application"
+      title={applicationPrintName(a)}
+      subtitle={`Submitted ${qualificationDate(a.submitted_at ?? a.created_at)}`}
+      meta={[
+        { label: "Email", value: a.applicant?.email || "—" },
+        {
+          label: "Applying as",
+          value: type === "tenant" ? "Tenant" : type === "guarantor" ? "Guarantor" : "—",
+        },
+        { label: "Last edited", value: qualificationDate(a.updated_at) },
+        { label: "Last editor", value: a.editor?.name || "—" },
+      ]}
+      sections={applicationPrintSections(a.data)}
+    />
   );
 }

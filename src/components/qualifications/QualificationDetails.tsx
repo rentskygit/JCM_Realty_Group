@@ -10,6 +10,7 @@ import {
   type QualData,
 } from "@/lib/forms/qualification-schema";
 import type { QualificationRecord } from "@/lib/qualification-validation";
+import { PrintableDocument, type PrintSection } from "@/components/print/PrintableDocument";
 export function qualificationDate(value: string | null, relative = false) {
   if (!value) return "—";
   const date = new Date(value);
@@ -117,5 +118,48 @@ export function QualificationMeta({
         </div>
       </dl>
     </aside>
+  );
+}
+
+function qualificationPrintSections(data: QualData): PrintSection[] {
+  return activePath(data).map((p) => {
+    const page = QUALIFICATION_PAGES[p];
+    return {
+      title: page.title,
+      fields: Object.entries(page.fields)
+        .filter(
+          ([key, f]) =>
+            isFieldVisible(f, data) &&
+            data[key] != null &&
+            data[key] !== "" &&
+            data[key] !== false &&
+            (!Array.isArray(data[key]) || (data[key] as unknown[]).length > 0),
+        )
+        .map(([key, f]) => {
+          const value = display(data[key], f);
+          return { label: f.label, value, long: f.type === "textarea" || value.length > 60 };
+        }),
+    };
+  });
+}
+
+export function qualificationPrintName(q: QualificationRecord) {
+  return q.applicant?.name || qualificationFullName(q.data) || "Walk-in";
+}
+
+export function QualificationPrint({ qualification: q }: { qualification: QualificationRecord }) {
+  return (
+    <PrintableDocument
+      docType="Rental Qualification"
+      title={qualificationPrintName(q)}
+      subtitle={`Submitted ${qualificationDate(q.submitted_at ?? q.created_at)}`}
+      meta={[
+        { label: "Email", value: q.applicant?.email || String(q.data["email"] ?? "—") },
+        { label: "Type", value: hasVoucher(q.data) ? "Voucher" : "Standard" },
+        { label: "Last edited", value: qualificationDate(q.updated_at) },
+        { label: "Last editor", value: q.editor?.name || "—" },
+      ]}
+      sections={qualificationPrintSections(q.data)}
+    />
   );
 }

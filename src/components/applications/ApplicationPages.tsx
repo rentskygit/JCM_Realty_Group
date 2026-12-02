@@ -15,7 +15,14 @@ import {
 } from "@/lib/application-validation";
 import type { AppData } from "@/lib/forms/application-schema";
 import { ApplicationForm } from "./ApplicationForm";
-import { ApplicationDetails, ApplicationMeta, ApplicantTypeBadge } from "./ApplicationDetails";
+import {
+  ApplicationDetails,
+  ApplicationMeta,
+  ApplicantTypeBadge,
+  ApplicationPrint,
+  applicationPrintName,
+} from "./ApplicationDetails";
+import { DownloadPdfButton, pdfFileName } from "@/components/print/PrintableDocument";
 
 export function MyApplications() {
   const { data: a } = useSuspenseQuery(myApplicationQuery);
@@ -130,7 +137,8 @@ function DetailContent({ id, staff, a }: { id: string; staff: boolean; a: Applic
     <>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl">Rental Application</h1>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
+          <DownloadPdfButton fileName={pdfFileName("application", applicationPrintName(a))} />
           {staff ? (
             <Button asChild variant="outline">
               <Link to="/admin/applications" search={defaultApplicationFilters}>
@@ -169,6 +177,7 @@ function DetailContent({ id, staff, a }: { id: string; staff: boolean; a: Applic
           <ApplicationMeta application={a} {...(user ? { currentUserId: user.id } : {})} />
         </div>
       </div>
+      <ApplicationPrint application={a} />
     </>
   );
   // El staff ya está dentro del AdminLayout; el cliente usa el encabezado público.

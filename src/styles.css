@@ -208,3 +208,37 @@
 .auth-input:focus-visible, .PhoneInputInput:focus-visible { outline: none; border-color: var(--copper); box-shadow: 0 0 0 3px color-mix(in oklch, var(--copper) 15%, transparent); }
 .PhoneInputCountry { margin-right: 12px; }
 @media (max-width: 639px) { header nav { gap: 10px; } header a:first-child { font-size: 14px; } }
+
+/* ---------- PDF (Download PDF → imprimir / guardar como PDF) ---------- */
+.print-root { display: none; }
+@media print {
+  @page { size: letter portrait; margin: 12mm 10mm; }
+  body > *:not(.print-root) { display: none !important; }
+  .print-root {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 9pt;
+    line-height: 1.35;
+    color: #1a1a1a;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-brand { display: flex; justify-content: space-between; align-items: center; background: #0a0a0a; color: #fff; padding: 10px 14px; border-radius: 4px; margin-bottom: 10px; }
+  .print-brand-name { font-size: 14pt; font-weight: 700; letter-spacing: 0.02em; }
+  .print-brand-name span { color: #8fa3e6; }
+  .print-doc-type { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.85; }
+  .print-title h1 { font-size: 16pt; font-weight: 700; margin: 0 0 2px; }
+  .print-subtitle { font-size: 8.5pt; color: #6b7280; }
+  .print-meta { display: flex; gap: 12px; padding: 6px 0; margin: 8px 0 12px; border-top: 2px solid #374fa7; border-bottom: 1px solid #ebebeb; }
+  .print-meta-item { flex: 1; min-width: 0; }
+  .print-meta-value { display: block; font-weight: 600; word-break: break-word; }
+  .print-label { display: block; font-size: 6.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; margin-bottom: 1px; }
+  .print-section { margin-bottom: 10px; }
+  .print-section h2 { font-size: 9pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; background: #fafafa; border-left: 3px solid #374fa7; padding: 4px 8px; margin: 0 0 4px; break-after: avoid; }
+  .print-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+  .print-field { padding: 3px 0; border-bottom: 1px dotted #e5e7eb; break-inside: avoid; min-width: 0; }
+  .print-field.long { grid-column: 1 / -1; }
+  .print-value { font-size: 9pt; font-weight: 500; white-space: pre-line; overflow-wrap: anywhere; }
+  .print-footer { margin-top: 14px; padding-top: 4px; border-top: 1px solid #ebebeb; font-size: 7pt; color: #9ca3af; text-align: center; }
+}

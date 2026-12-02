@@ -14,7 +14,10 @@ import {
   QualificationMeta,
   QualificationType,
   qualificationDate,
+  QualificationPrint,
+  qualificationPrintName,
 } from "./QualificationDetails";
+import { DownloadPdfButton, pdfFileName } from "@/components/print/PrintableDocument";
 import type { QualData } from "@/lib/forms/qualification-schema";
 import type { QualificationRecord } from "@/lib/qualification-validation";
 import type { ReactNode } from "react";
@@ -143,7 +146,8 @@ function DetailContent({ id, staff, q }: { id: string; staff: boolean; q: Qualif
     <QualificationShell>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl">Rental Qualification</h1>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
+          <DownloadPdfButton fileName={pdfFileName("qualification", qualificationPrintName(q))} />
           <Button asChild variant="outline">
             <Link
               to={staff ? "/admin/qualifications" : "/qualifications"}
@@ -176,6 +180,7 @@ function DetailContent({ id, staff, q }: { id: string; staff: boolean; q: Qualif
           <QualificationMeta qualification={q} {...(user ? { currentUserId: user.id } : {})} />
         </div>
       </div>
+      <QualificationPrint qualification={q} />
     </QualificationShell>
   );
 }
