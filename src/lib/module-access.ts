@@ -9,6 +9,7 @@ export const LAYOUT_MODULES = [
 export const MODULE_ROUTES = [
   { key: "clients", path: "/admin/clients" },
   { key: "qualifications", path: "/admin/qualifications" },
+  { key: "applications", path: "/admin/applications" },
   { key: "showings", path: "/admin/showings" },
   { key: "users", path: "/admin/users" },
   { key: "roles", path: "/admin/roles" },

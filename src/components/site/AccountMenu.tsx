@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, FileCheck2, LayoutDashboard, LogOut, UserRound } from "lucide-react";
+import {
+  CalendarDays,
+  FileCheck2,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  UserRound,
+} from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,6 +65,12 @@ export function AccountMenu() {
               <Link to="/qualifications">
                 <FileCheck2 />
                 My Qualification
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/applications">
+                <FileText />
+                My Application
               </Link>
             </DropdownMenuItem>
           </>

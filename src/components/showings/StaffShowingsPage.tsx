@@ -18,6 +18,7 @@ import {
 } from "@/lib/showings";
 import { ShowingSelect, ShowingPagination } from "./ShowingControls";
 import { QuickShowingDialog } from "./QuickShowingDialog";
+import { AdviserSelect } from "./AdviserSelect";
 export function StaffShowingsPage({ filters }: { filters: ShowingClientsFilters }) {
   const { data } = useSuspenseQuery(showingClientsQuery(filters));
   const { data: agents } = useSuspenseQuery(showingAgentsQuery);
@@ -157,7 +158,14 @@ export function StaffShowingsPage({ filters }: { filters: ShowingClientsFilters 
                     ? formatDistanceToNow(new Date(c.last_created), { addSuffix: true })
                     : "—"}
                 </td>
-                <td className="min-w-36 p-4">{c.adviser_name ?? "Not assigned"}</td>
+                <td className="min-w-44 p-4">
+                  <AdviserSelect
+                    clientId={c.id}
+                    clientName={c.name}
+                    adviserId={c.assigned_adviser_id}
+                    adviserName={c.adviser_name}
+                  />
+                </td>
                 <td className="p-4">
                   {c.has_qualification ? (
                     <Check className="size-4 text-success" aria-label="Qualification complete" />

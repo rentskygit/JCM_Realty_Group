@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { UserPlus, FileCheck2, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { UserPlus, FileCheck2, FileText, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { clientsQuery, agentsQuery, clientPropertiesQuery } from "@/lib/clients-query";
@@ -281,6 +281,18 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
                           title="View qualification"
                         >
                           <FileCheck2 />
+                        </Link>
+                      </Button>
+                    )}
+                    {c.application_id && hasModule("applications") && (
+                      <Button asChild size="icon" variant="ghost">
+                        <Link
+                          to="/admin/applications/$id"
+                          params={{ id: c.application_id }}
+                          aria-label="View application"
+                          title="View application"
+                        >
+                          <FileText />
                         </Link>
                       </Button>
                     )}

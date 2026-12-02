@@ -290,3 +290,39 @@ export const deleteShowing = createServerFn({ method: "POST" })
       });
     return true;
   });
+// ---------- Adviser del cliente desde Showings (permiso 'clients_assign') ----------
+const requireShowingsAssign = createMiddleware({ type: "function" })
+  .middleware([requireShowings])
+  .server(async ({ context, next }) => {
+    const assign = await context.supabase.rpc("has_module", {
+      _uid: context.userId,
+      _module: "clients_assign",
+    });
+    if (assign.error || !assign.data)
+      throw Object.assign(new Error("Access denied"), { statusCode: 403 });
+    return next();
+  });
+export const listAssignableAgents = createServerFn({ method: "POST" })
+  .middleware([requireShowingsAssign])
+  .handler(async () => {
+    const { showingAgents } = await import("@/lib/showings-data.server");
+    return showingAgents();
+  });
+export const setClientAdviser = createServerFn({ method: "POST" })
+  .middleware([requireShowingsAssign])
+  .inputValidator((v: unknown) =>
+    z.object({ clientId: z.uuid(), agentId: z.uuid().nullable() }).parse(v),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const r = await supabaseAdmin.rpc("set_client_adviser", {
+      p_actor: context.userId,
+      p_client_id: data.clientId,
+      p_agent_id: data.agentId as unknown as string,
+    });
+    if (r.error)
+      throw Object.assign(new Error(r.error.message), {
+        statusCode: r.error.code === "42501" ? 403 : 400,
+      });
+    return true;
+  });

@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { myQualificationQuery } from "@/lib/qualifications-query";
 import { upcomingShowingsQuery } from "@/lib/showings-query";
+import { myApplicationQuery } from "@/lib/applications-query";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
@@ -21,12 +22,14 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     Promise.all([
       context.queryClient.ensureQueryData(myQualificationQuery),
       context.queryClient.ensureQueryData(upcomingShowingsQuery),
+      context.queryClient.ensureQueryData(myApplicationQuery),
     ]),
 });
 function Dashboard() {
   const { user, profile, loading } = useAuth();
   const { data: qualification } = useSuspenseQuery(myQualificationQuery);
   const { data: upcoming } = useSuspenseQuery(upcomingShowingsQuery);
+  const { data: application } = useSuspenseQuery(myApplicationQuery);
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
@@ -66,10 +69,15 @@ function Dashboard() {
               {upcoming} upcoming {upcoming === 1 ? "showing" : "showings"}
             </p>
           </Link>
-          <div className="rounded-lg border border-border p-6">
+          <Link
+            to="/applications"
+            className="rounded-lg border border-border p-6 transition-colors hover:border-copper"
+          >
             <h2 className="text-lg">My Applications</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Coming soon</p>
-          </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {application ? "Complete" : "Not completed"}
+            </p>
+          </Link>
         </div>
         <Link to="/profile" className="mt-8 inline-block text-sm underline">
           Edit my profile

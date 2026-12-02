@@ -23,6 +23,8 @@ import {
 } from "@/lib/showings";
 import { ShowingSelect, RescheduleDialog, DeleteShowingDialog } from "./ShowingControls";
 import { QuickShowingDialog } from "./QuickShowingDialog";
+import { AdviserSelect } from "./AdviserSelect";
+import { useAuth } from "@/hooks/useAuth";
 export function ClientShowingsPage({
   userId,
   filters,
@@ -42,6 +44,7 @@ export function ClientShowingsPage({
   const [statusSaving, setStatusSaving] = useState<string | null>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { user } = useAuth();
   const setStatus = useServerFn(updateShowingStatus);
   const reschedule = useServerFn(rescheduleShowing);
   const remove = useServerFn(deleteShowing);
@@ -109,9 +112,27 @@ export function ClientShowingsPage({
         <div className="min-w-0">
           <h1 className="break-words text-3xl">{data.client.name ?? "Client"}</h1>
           <p className="mt-2 break-all text-muted-foreground">{data.client.email}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Adviser: {data.client.adviser_name ?? "Not assigned"}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>Adviser:</span>
+            <AdviserSelect
+              clientId={data.client.id}
+              clientName={data.client.name}
+              adviserId={data.client.assigned_adviser_id}
+              adviserName={data.client.adviser_name}
+              onSaved={async (agentId) => {
+                if (!data.all && agentId !== user?.id) {
+                  toast.info("This client is no longer assigned to you.");
+                  await navigate({
+                    to: "/admin/showings",
+                    search: showingClientsFilters.parse({}),
+                  });
+                  await qc.invalidateQueries({ queryKey: ["showings", "clients"] });
+                  return;
+                }
+                await qc.invalidateQueries({ queryKey: ["showings"] });
+              }}
+            />
+          </div>
         </div>
         <Button onClick={() => setNewShowing(true)}>
           <Plus />

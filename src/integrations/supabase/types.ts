@@ -19,6 +19,7 @@ export type Database = {
           created_at: string | null
           data: Json
           id: string
+          last_edited_by: string | null
           submitted_at: string | null
           updated_at: string | null
           user_id: string | null
@@ -27,6 +28,7 @@ export type Database = {
           created_at?: string | null
           data?: Json
           id?: string
+          last_edited_by?: string | null
           submitted_at?: string | null
           updated_at?: string | null
           user_id?: string | null
@@ -35,11 +37,19 @@ export type Database = {
           created_at?: string | null
           data?: Json
           id?: string
+          last_edited_by?: string | null
           submitted_at?: string | null
           updated_at?: string | null
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "applications_last_edited_by_fkey"
+            columns: ["last_edited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "applications_user_id_fkey"
             columns: ["user_id"]
@@ -857,6 +867,15 @@ export type Database = {
         }
         Returns: string
       }
+      save_staff_application: {
+        Args: {
+          p_actor: string
+          p_data: Json
+          p_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       save_staff_qualification: {
         Args: {
           p_actor: string
@@ -866,6 +885,10 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      set_client_adviser: {
+        Args: { p_actor: string; p_agent_id: string; p_client_id: string }
+        Returns: undefined
       }
     }
     Enums: {

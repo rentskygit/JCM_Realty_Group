@@ -8,6 +8,7 @@ import {
   Users,
   CalendarDays,
   FileCheck2,
+  FileText,
   UserCog,
   ShieldCheck,
   PanelLeftClose,
@@ -31,6 +32,7 @@ const items = [
   { title: "Categories", to: "/admin/categories", Icon: Layers },
   { title: "Clients", to: "/admin/clients", Icon: Users },
   { title: "Qualifications", to: "/admin/qualifications", Icon: FileCheck2 },
+  { title: "Applications", to: "/admin/applications", Icon: FileText },
   { title: "Showings", to: "/admin/showings", Icon: CalendarDays },
   { title: "Users", to: "/admin/users", Icon: UserCog },
   { title: "Roles & Permissions", to: "/admin/roles", Icon: ShieldCheck },
@@ -73,7 +75,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                   to !== "/admin/properties" &&
                   to !== "/apartments" &&
                   to !== "/admin/categories" &&
-                  to !== "/admin/qualifications",
+                  to !== "/admin/qualifications" &&
+                  to !== "/admin/applications",
               }}
               activeProps={{ className: "bg-muted font-bold" }}
               aria-label={title}

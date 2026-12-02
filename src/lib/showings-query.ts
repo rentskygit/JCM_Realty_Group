@@ -7,6 +7,7 @@ import {
   listSchedulableClients,
   listShowingAgents,
   listShowingActiveProperties,
+  listAssignableAgents,
 } from "@/lib/showings.functions";
 import type { ShowingClientsFilters, ClientShowingsFilters } from "@/lib/showings";
 export const myShowingsQuery = (page: number) =>
@@ -39,4 +40,8 @@ export const showingAgentsQuery = queryOptions({
 export const showingPropertiesQuery = queryOptions({
   queryKey: ["showings", "properties"],
   queryFn: () => listShowingActiveProperties(),
+});
+export const assignableAgentsQuery = queryOptions({
+  queryKey: ["showings", "assignable-agents"],
+  queryFn: () => listAssignableAgents(),
 });
