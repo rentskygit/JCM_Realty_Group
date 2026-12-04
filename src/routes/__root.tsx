@@ -100,9 +100,27 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" },
-      { rel: "stylesheet", href: "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap",
+      },
+      {
+        rel: "stylesheet",
+        href: "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+      },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      // Traductor: abre las conexiones con Google antes de necesitarlas.
+      { rel: "preconnect", href: "https://translate.google.com" },
+      { rel: "preconnect", href: "https://translate.googleapis.com" },
+      { rel: "preconnect", href: "https://translate-pa.googleapis.com" },
+      { rel: "dns-prefetch", href: "https://www.gstatic.com" },
+    ],
+    scripts: [
+      {
+        // Si el visitante eligió otro idioma, empieza a descargar el traductor de inmediato,
+        // en paralelo con la página (la traducción arranca cuando la página termina de cargar).
+        children: `(function(){try{if(!/(?:^|;\\s*)googtrans=\\/en\\/(?!en\\b)[^;]+/.test(document.cookie))return;window.googleTranslateElementInit=function(){window.__jcmGtLoaded=true};var s=document.createElement("script");s.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";s.async=true;s.setAttribute("data-jcm-gt","1");document.head.appendChild(s)}catch(e){}})();`,
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -131,7 +149,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AuthProvider><SiteLayout /></AuthProvider>
+      <AuthProvider>
+        <SiteLayout />
+      </AuthProvider>
       <Toaster position="top-right" />
     </QueryClientProvider>
   );

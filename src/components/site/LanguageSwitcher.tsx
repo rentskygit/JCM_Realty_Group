@@ -68,20 +68,59 @@ function protectReactFromTranslator() {
   };
 }
 
-let started = false;
-function startTranslator() {
-  if (started) return;
-  started = true;
-  protectReactFromTranslator();
-  const holder = document.createElement("div");
-  holder.id = "google_translate_element";
-  document.body.appendChild(holder);
-  const w = window as unknown as {
-    googleTranslateElementInit?: () => void;
-    google?: { translate: { TranslateElement: new (o: object, id: string) => unknown } };
+type GoogleWindow = {
+  googleTranslateElementInit?: () => void;
+  __jcmGtLoaded?: boolean;
+  google?: { translate?: { TranslateElement?: new (o: object, id: string) => unknown } };
+};
+
+let scriptRequested = false;
+let initialized = false;
+
+// 1) Descarga el script de Google (sin traducir aún). Se llama apenas el usuario
+//    pasa el mouse o toca el botón, para que al elegir idioma ya esté listo.
+export function preloadTranslator() {
+  if (typeof window === "undefined" || scriptRequested) return;
+  scriptRequested = true;
+  const w = window as unknown as GoogleWindow;
+  // El script puede haber empezado a bajar desde el <head> (ver __root.tsx).
+  if (document.querySelector("script[data-jcm-gt]")) return;
+  w.googleTranslateElementInit ??= () => {
+    w.__jcmGtLoaded = true;
   };
-  w.googleTranslateElementInit = () => {
-    if (!w.google) return;
+  const script = document.createElement("script");
+  script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+  script.async = true;
+  script.dataset["jcmGt"] = "1";
+  document.head.appendChild(script);
+}
+
+function whenLoaded(): Promise<void> {
+  const w = window as unknown as GoogleWindow;
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const tick = () => {
+      if (w.google?.translate?.TranslateElement) return resolve();
+      if (Date.now() - started > 15000) return reject(new Error("Translator timeout"));
+      setTimeout(tick, 50);
+    };
+    tick();
+  });
+}
+
+// 2) Crea el traductor (una sola vez) y espera el selector oculto de Google.
+async function startTranslator(): Promise<HTMLSelectElement | null> {
+  preloadTranslator();
+  await whenLoaded();
+  const w = window as unknown as GoogleWindow;
+  if (!initialized && w.google?.translate?.TranslateElement) {
+    initialized = true;
+    protectReactFromTranslator();
+    if (!document.getElementById("google_translate_element")) {
+      const holder = document.createElement("div");
+      holder.id = "google_translate_element";
+      document.body.appendChild(holder);
+    }
     new w.google.translate.TranslateElement(
       {
         pageLanguage: "en",
@@ -92,11 +131,23 @@ function startTranslator() {
       },
       "google_translate_element",
     );
-  };
-  const script = document.createElement("script");
-  script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-  script.async = true;
-  document.head.appendChild(script);
+  }
+  const started = Date.now();
+  while (Date.now() - started < 8000) {
+    const combo = document.querySelector<HTMLSelectElement>("select.goog-te-combo");
+    if (combo && combo.options.length > 1) return combo;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return null;
+}
+
+// 3) Cambia el idioma sin recargar la página (mucho más rápido).
+async function translateTo(code: string) {
+  const combo = await startTranslator();
+  if (!combo) return false;
+  combo.value = code;
+  combo.dispatchEvent(new Event("change"));
+  return true;
 }
 
 export function LanguageSwitcher() {
@@ -104,12 +155,24 @@ export function LanguageSwitcher() {
   useEffect(() => {
     const code = currentLanguage(document.cookie);
     setLang(code);
-    if (code !== "en") startTranslator();
+    if (code !== "en") void startTranslator();
   }, []);
 
-  function choose(code: string) {
+  async function choose(code: string) {
     if (code === lang) return;
-    writeCookie(code === "en" ? null : `/en/${code}`);
+    if (code === "en") {
+      // Volver al inglés original es más confiable recargando.
+      writeCookie(null);
+      location.reload();
+      return;
+    }
+    writeCookie(`/en/${code}`);
+    setLang(code);
+    try {
+      if (await translateTo(code)) return;
+    } catch {
+      /* si Google tarda demasiado, se usa la recarga */
+    }
     location.reload();
   }
 
@@ -120,6 +183,9 @@ export function LanguageSwitcher() {
           variant="ghost"
           size="sm"
           className="notranslate gap-1 px-2"
+          onPointerEnter={preloadTranslator}
+          onFocus={preloadTranslator}
+          onTouchStart={preloadTranslator}
           aria-label="Change language"
           title="Change language"
           translate="no"
@@ -134,7 +200,7 @@ export function LanguageSwitcher() {
         translate="no"
       >
         {LANGUAGES.map((l) => (
-          <DropdownMenuItem key={l.code} onSelect={() => choose(l.code)} className="gap-2">
+          <DropdownMenuItem key={l.code} onSelect={() => void choose(l.code)} className="gap-2">
             <span aria-hidden="true">{l.flag}</span>
             <span>{l.name}</span>
             {l.code === lang && <Check className="ml-auto h-4 w-4" />}
