@@ -101,53 +101,37 @@ function whenLoaded(): Promise<void> {
     const started = Date.now();
     const tick = () => {
       if (w.google?.translate?.TranslateElement) return resolve();
-      if (Date.now() - started > 15000) return reject(new Error("Translator timeout"));
+      if (Date.now() - started > 60000) return reject(new Error("Translator timeout"));
       setTimeout(tick, 50);
     };
     tick();
   });
 }
 
-// 2) Crea el traductor (una sola vez) y espera el selector oculto de Google.
-async function startTranslator(): Promise<HTMLSelectElement | null> {
+// 2) Crea el traductor una sola vez; Google traduce solo según la cookie "googtrans".
+async function startTranslator() {
   preloadTranslator();
   await whenLoaded();
   const w = window as unknown as GoogleWindow;
-  if (!initialized && w.google?.translate?.TranslateElement) {
-    initialized = true;
-    protectReactFromTranslator();
-    if (!document.getElementById("google_translate_element")) {
-      const holder = document.createElement("div");
-      holder.id = "google_translate_element";
-      document.body.appendChild(holder);
-    }
-    new w.google.translate.TranslateElement(
-      {
-        pageLanguage: "en",
-        includedLanguages: LANGUAGES.map((l) => l.code)
-          .filter((c) => c !== "en")
-          .join(","),
-        autoDisplay: false,
-      },
-      "google_translate_element",
-    );
+  const TranslateElement = w.google?.translate?.TranslateElement;
+  if (initialized || !TranslateElement) return;
+  initialized = true;
+  protectReactFromTranslator();
+  if (!document.getElementById("google_translate_element")) {
+    const holder = document.createElement("div");
+    holder.id = "google_translate_element";
+    document.body.appendChild(holder);
   }
-  const started = Date.now();
-  while (Date.now() - started < 8000) {
-    const combo = document.querySelector<HTMLSelectElement>("select.goog-te-combo");
-    if (combo && combo.options.length > 1) return combo;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return null;
-}
-
-// 3) Cambia el idioma sin recargar la página (mucho más rápido).
-async function translateTo(code: string) {
-  const combo = await startTranslator();
-  if (!combo) return false;
-  combo.value = code;
-  combo.dispatchEvent(new Event("change"));
-  return true;
+  new TranslateElement(
+    {
+      pageLanguage: "en",
+      includedLanguages: LANGUAGES.map((l) => l.code)
+        .filter((c) => c !== "en")
+        .join(","),
+      autoDisplay: false,
+    },
+    "google_translate_element",
+  );
 }
 
 export function LanguageSwitcher() {
@@ -155,24 +139,12 @@ export function LanguageSwitcher() {
   useEffect(() => {
     const code = currentLanguage(document.cookie);
     setLang(code);
-    if (code !== "en") void startTranslator();
+    if (code !== "en") startTranslator().catch(() => undefined);
   }, []);
 
-  async function choose(code: string) {
+  function choose(code: string) {
     if (code === lang) return;
-    if (code === "en") {
-      // Volver al inglés original es más confiable recargando.
-      writeCookie(null);
-      location.reload();
-      return;
-    }
-    writeCookie(`/en/${code}`);
-    setLang(code);
-    try {
-      if (await translateTo(code)) return;
-    } catch {
-      /* si Google tarda demasiado, se usa la recarga */
-    }
+    writeCookie(code === "en" ? null : `/en/${code}`);
     location.reload();
   }
 
@@ -200,7 +172,7 @@ export function LanguageSwitcher() {
         translate="no"
       >
         {LANGUAGES.map((l) => (
-          <DropdownMenuItem key={l.code} onSelect={() => void choose(l.code)} className="gap-2">
+          <DropdownMenuItem key={l.code} onSelect={() => choose(l.code)} className="gap-2">
             <span aria-hidden="true">{l.flag}</span>
             <span>{l.name}</span>
             {l.code === lang && <Check className="ml-auto h-4 w-4" />}
