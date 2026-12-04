@@ -15,6 +15,8 @@ export type ApartmentCard = {
   category_name: string | null;
   image_url: string | null;
   amenities: string[];
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type CategoryCount = { id: string; name: string; slug: string; count: number };
@@ -27,11 +29,16 @@ export function resolveImageUrl(path: string | null | undefined, bucket = IMAGE_
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
+function coordinate(value: unknown) {
+  const n = value === null || value === undefined || value === "" ? NaN : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 export async function fetchActiveApartments(): Promise<ApartmentCard[]> {
   const { data, error } = await supabase
     .from("properties")
     .select(
-      `id, slug, address, city, state, zip_code, unit_type, rent, bathrooms, available_date, category_id,
+      `id, slug, address, city, state, zip_code, unit_type, rent, bathrooms, available_date, category_id, latitude, longitude,
        property_categories ( name ),
        property_images ( image_path, is_primary, sort_order ),
        property_amenities ( property_options ( name ) )`,
@@ -57,6 +64,8 @@ export async function fetchActiveApartments(): Promise<ApartmentCard[]> {
       category_id: p.category_id,
       category_name: p.property_categories?.name ?? null,
       image_url: resolveImageUrl(imgs[0]?.image_path),
+      latitude: coordinate(p.latitude),
+      longitude: coordinate(p.longitude),
       amenities: (p.property_amenities ?? [])
         .map((a: any) => a.property_options?.name)
         .filter(Boolean),

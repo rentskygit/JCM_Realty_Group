@@ -2,7 +2,7 @@ import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-rout
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Car, Snowflake, Flame, WashingMachine, Pencil } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { ApartmentGallery } from "@/components/site/ApartmentGallery";
@@ -10,9 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { getApartment, getAdminPropertyNotes } from "@/lib/apartment-detail.functions";
-import { formatAvailable, formatMoney, hasAdminRole, sortImages } from "@/lib/apartment-detail";
+import { formatAvailable, formatMoney, sortImages } from "@/lib/apartment-detail";
 import { ScheduleShowingButton } from "@/components/showings/ScheduleShowingButton";
 import { resolveImageUrl } from "@/lib/properties";
+import { trackPropertyView } from "@/lib/property-views.functions";
 
 const apartmentQuery = (slug: string) =>
   queryOptions({
@@ -144,9 +145,23 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function ApartmentDetail() {
   const { slug } = Route.useParams();
   const { data: property } = useSuspenseQuery(apartmentQuery(slug));
-  const { user, profile } = useAuth();
+  const { user, loading, hasModule } = useAuth();
   const readNotes = useServerFn(getAdminPropertyNotes);
-  const isAdmin = Boolean(user && hasAdminRole(profile?.role));
+  const track = useServerFn(trackPropertyView);
+  // Cuenta la visita una vez por propiedad cada 30 minutos (el servidor también lo controla).
+  useEffect(() => {
+    if (loading) return;
+    const key = `jcm.viewed.${property.id}`;
+    try {
+      const last = Number(sessionStorage.getItem(key) ?? 0);
+      if (Date.now() - last < 30 * 60 * 1000) return;
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch {
+      /* Sin almacenamiento: el servidor evita contar visitas repetidas. */
+    }
+    void track({ data: { propertyId: property.id } }).catch(() => undefined);
+  }, [property.id, loading, track]);
+  const isAdmin = Boolean(user) && hasModule("properties");
   const notes = useQuery({
     queryKey: ["admin-property-notes", property.id, user?.id],
     queryFn: () => readNotes({ data: { id: property.id } }),

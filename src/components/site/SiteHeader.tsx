@@ -4,6 +4,7 @@ import { showAdministratorLayout } from "@/lib/navigation-layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountMenu } from "@/components/site/AccountMenu";
+import { LanguageSwitcher } from "@/components/site/LanguageSwitcher";
 
 const linkCls = "text-sm font-medium text-muted-foreground transition-colors hover:text-foreground";
 
@@ -18,7 +19,8 @@ export function SiteHeader() {
         <Link to="/" className="text-lg font-bold tracking-tight">
           JCM Realty Group
         </Link>
-        <nav aria-label="Public navigation" className="flex items-center gap-4 sm:gap-6">
+        <nav aria-label="Public navigation" className="flex items-center gap-3 sm:gap-6">
+          <LanguageSwitcher />
           <Link to="/apartments" className={linkCls} activeProps={{ className: "text-foreground" }}>
             Apartments
           </Link>

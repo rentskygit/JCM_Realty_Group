@@ -5,16 +5,17 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
 const mocks = vi.hoisted(() => ({
-  state: { user: { email: "admin@example.test" } as { email: string } | null, profile: { name: "Test administrator", role: "admin" } as { name: string; role: string } | null, loading: false },
+  state: { user: { email: "admin@example.test" } as { email: string } | null, profile: { name: "Test administrator", role: "admin" } as { name: string; role: string } | null, loading: false, modules: ["properties", "categories", "clients", "clients_assign", "qualifications", "applications", "showings", "showings_all", "users", "roles"] as string[] },
   listeners: new Set<() => void>(),
   signOut: vi.fn(),
 }));
+vi.mock("@/components/site/ChatbotWidget", () => ({ ChatbotWidget: () => null }));
 vi.mock("@/hooks/useAuth", async () => {
   const { useSyncExternalStore } = await import("react");
   return { useAuth: () => ({ ...useSyncExternalStore((callback) => { mocks.listeners.add(callback); return () => { mocks.listeners.delete(callback); }; }, () => mocks.state), signOut: mocks.signOut }) };
 });
 beforeEach(() => {
-  mocks.state = { user: { email: "admin@example.test" }, profile: { name: "Test administrator", role: "admin" }, loading: false };
+  mocks.state = { user: { email: "admin@example.test" }, profile: { name: "Test administrator", role: "admin" }, loading: false, modules: ["properties", "categories", "clients", "clients_assign", "qualifications", "applications", "showings", "showings_all", "users", "roles"] };
   mocks.signOut.mockImplementation(async () => {
     mocks.state = { user: null, profile: null, loading: false };
     mocks.listeners.forEach((listener) => listener());

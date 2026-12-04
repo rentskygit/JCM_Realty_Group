@@ -858,6 +858,7 @@ export type Database = {
         Returns: string
       }
       my_modules: { Args: never; Returns: string[] }
+      property_view_stats: { Args: { p_property_id: string }; Returns: Json }
       save_property_form: {
         Args: {
           p_amenities: string[]
@@ -889,6 +890,15 @@ export type Database = {
       set_client_adviser: {
         Args: { p_actor: string; p_agent_id: string; p_client_id: string }
         Returns: undefined
+      }
+      track_property_view: {
+        Args: {
+          p_ip: string
+          p_property_id: string
+          p_user_agent: string
+          p_user_id: string
+        }
+        Returns: boolean
       }
     }
     Enums: {

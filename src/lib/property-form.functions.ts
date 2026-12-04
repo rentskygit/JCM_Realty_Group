@@ -53,12 +53,32 @@ export const savePropertyForm = createServerFn({ method: "POST" }).middleware([r
     // Restricted RPC keeps the property and both relation sets in one transaction.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const args = { p_payload: prepared.payload, p_amenities: prepared.amenities, p_utilities: prepared.utilities };
+    const previous = data.id
+      ? (await supabaseAdmin.from("properties").select("address,city,state,zip_code,latitude").eq("id", data.id).maybeSingle()).data
+      : null;
     const result = data.id
       ? await supabaseAdmin.rpc("save_property_form", { ...args, p_id: data.id })
       : await supabaseAdmin.rpc("create_property_form", args);
     if (result.error) {
       if (result.error.code === "23505") throw new Error("This property URL is already in use. Edit the slug and try again.");
       throw new Error("Couldn't save the property. Your changes have not been saved; please try again.");
+    }
+    // Ubica la propiedad en el mapa si es nueva, cambió la dirección o aún no tiene coordenadas.
+    const v = data.values;
+    const moved =
+      !previous ||
+      previous.latitude === null ||
+      previous.address !== v.address ||
+      (previous.city ?? "") !== v.city ||
+      (previous.state ?? "") !== v.state ||
+      previous.zip_code !== v.zip_code;
+    if (moved && typeof result.data === "string") {
+      try {
+        const { geocodeProperty } = await import("@/lib/geocoding.server");
+        await geocodeProperty(result.data);
+      } catch {
+        /* El mapa es opcional: nunca bloquea el guardado. */
+      }
     }
     return { id: result.data };
   });

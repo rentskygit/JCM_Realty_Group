@@ -122,7 +122,7 @@ export function RolesPage() {
                 </TableCell>
                 <TableCell>{role.users_count}</TableCell>
                 <TableCell>
-                  {["admin", "super_admin"].includes(role.slug)
+                  {role.slug === "super_admin"
                     ? "Full access"
                     : data.roleModules.filter((rm) => rm.role === role.slug).length}
                 </TableCell>
@@ -232,7 +232,7 @@ export function RolesPage() {
                 modules={data.modules}
                 value={form.modules}
                 onChange={(modules) => setForm({ ...form, modules })}
-                fullAccess={["admin", "super_admin"].includes(form.slug)}
+                fullAccess={form.slug === "super_admin"}
                 canGrantSensitive={isAdmin}
               />
               {error && (

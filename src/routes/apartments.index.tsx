@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { fetchActiveApartments, fetchCategories, formatRent, type ApartmentCard } from "@/lib/properties";
 import { bootstrapIconClass } from "@/lib/icon-picker";
+import { ApartmentsMap } from "@/components/site/ApartmentsMap";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/apartments/")({
@@ -28,6 +29,7 @@ function ApartmentsPage() {
   const cats = useQuery({ queryKey: ["categories"], queryFn: fetchCategories });
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string | null>(null);
+  const [view, setView] = useState<"grid" | "map">("grid");
 
   const counts = useMemo(() => {
     const m = new Map<string, number>();
@@ -69,7 +71,27 @@ function ApartmentsPage() {
             ) : (
               <CategoryPills categories={cats.data ?? []} counts={counts} total={apts.data?.length ?? 0} active={cat} onSelect={setCat} />
             )}
+            <div className="flex shrink-0 gap-1 rounded-md border border-border p-1 md:ml-auto" role="group" aria-label="View">
+              {(["grid", "map"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={cn("rounded px-3 py-1 text-sm", view === v ? "bg-primary text-primary-foreground" : "hover:bg-surface")}
+                >
+                  <i aria-hidden="true" className={cn("bi mr-1", v === "grid" ? "bi-grid" : "bi-map")} />
+                  {v === "grid" ? "Grid" : "Map"}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {view === "map" && !apts.error && !loading && (
+            <div className="mt-8">
+              <ApartmentsMap apartments={filtered} />
+            </div>
+          )}
 
           {apts.error ? (
             <p className="py-20 text-center text-destructive">Couldn't load apartments. Please try again.</p>

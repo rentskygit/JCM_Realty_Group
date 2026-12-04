@@ -125,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         modules,
         isSuperAdmin,
         isAdmin,
-        hasModule: (key) => Boolean(user) && (isAdmin || modules.includes(key)),
+        hasModule: (key) => Boolean(user) && (isSuperAdmin || modules.includes(key)),
         loading,
         signOut,
         refreshProfile,

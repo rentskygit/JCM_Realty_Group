@@ -1,15 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requirePropertyAdmin } from "@/lib/admin.functions";
+import { requireCategoryAdmin } from "@/lib/admin.functions";
 import { categorySchema, categoryPayload, categoryWriteError, type CategoryValues } from "@/lib/category-form";
 
-export const listAdminCategories = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin]).handler(async ({ context }) => {
+export const listAdminCategories = createServerFn({ method: "POST" }).middleware([requireCategoryAdmin]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.from("property_categories").select("*, properties(count)").order("sort_order").order("name");
   if (error) throw new Error("Couldn't load categories.");
   return (data ?? []).map(({ properties, ...category }) => ({ ...category, properties_count: properties[0]?.count ?? 0 }));
 });
 
-export const getAdminCategory = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin])
+export const getAdminCategory = createServerFn({ method: "POST" }).middleware([requireCategoryAdmin])
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
     const { data: category, error } = await context.supabase.from("property_categories").select("*").eq("id", data.id).maybeSingle();
@@ -17,7 +17,7 @@ export const getAdminCategory = createServerFn({ method: "POST" }).middleware([r
     return category;
   });
 
-export const saveAdminCategory = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin])
+export const saveAdminCategory = createServerFn({ method: "POST" }).middleware([requireCategoryAdmin])
   .inputValidator((input: { id: string | null; values: CategoryValues }) => z.object({ id: z.string().uuid().nullable(), values: categorySchema }).parse(input))
   .handler(async ({ context, data }) => {
     const payload = categoryPayload(data.values);
@@ -30,7 +30,7 @@ export const saveAdminCategory = createServerFn({ method: "POST" }).middleware([
     return saved;
   });
 
-export const deleteAdminCategory = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin])
+export const deleteAdminCategory = createServerFn({ method: "POST" }).middleware([requireCategoryAdmin])
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ context, data }) => {
     const { data: deleted, error } = await context.supabase.from("property_categories").delete().eq("id", data.id).select("id").maybeSingle();

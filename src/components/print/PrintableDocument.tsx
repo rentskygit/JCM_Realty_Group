@@ -8,7 +8,6 @@ export type PrintField = { label: string; value: string; long?: boolean };
 export type PrintSection = { title: string; fields: PrintField[] };
 export type PrintMeta = { label: string; value: string };
 
-// Documento con el diseño del PDF del sistema anterior. Solo se ve al imprimir / guardar como PDF.
 export function PrintableDocument({
   docType,
   title,
@@ -80,7 +79,6 @@ const slug = (s: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 60) || "document";
 
-// Nombre de archivo sugerido al guardar: el navegador usa el título de la página.
 export function pdfFileName(kind: string, name: string) {
   return `${kind}-${slug(name)}-${format(new Date(), "yyyyMMdd")}`;
 }

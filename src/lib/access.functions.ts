@@ -65,7 +65,7 @@ export const saveAccessRole = createServerFn({ method: "POST" })
     if (
       !(roles.data ?? []).some((r) => ["admin", "super_admin"].includes(r.role)) &&
       data.active &&
-      data.modules.some((key) => ["users", "roles"].includes(key))
+      data.modules.some((key) => ["users", "roles", "properties", "categories"].includes(key))
     ) {
       const previous = await supabaseAdmin
         .from("roles")

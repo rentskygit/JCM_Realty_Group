@@ -1,15 +1,8 @@
--- =====================================================================
--- PASO 5 — Applications + cambiar adviser desde Showings
--- Ejecutar UNA vez en Supabase → SQL Editor → Run.
--- Se puede volver a ejecutar sin problema (es idempotente).
--- =====================================================================
 
--- 1. Quién editó por última vez
 alter table public.applications
   add column if not exists last_edited_by uuid
   references public.profiles(id) on delete set null;
 
--- 2. Fechas, editor y bloqueo de cambio de usuario
 create or replace function public.applications_audit()
 returns trigger
 language plpgsql
@@ -42,7 +35,6 @@ create trigger applications_audit
   before insert or update on public.applications
   for each row execute function public.applications_audit();
 
--- 3. Permisos de tabla (igual que qualifications) y acceso por módulo
 grant select, insert, update on public.applications to authenticated;
 grant all on public.applications to service_role;
 
@@ -52,7 +44,6 @@ create policy apps_module_all on public.applications
   using (public.has_module(auth.uid(), 'applications'))
   with check (public.has_module(auth.uid(), 'applications'));
 
--- 4. Crear / editar applications desde el staff (solo service role)
 create or replace function public.save_staff_application(
   p_actor uuid, p_id uuid, p_user_id uuid, p_data jsonb
 )

@@ -54,7 +54,7 @@ export function UsersPage() {
   const activeKeys = data.modules.filter((m) => m.is_active).map((m) => m.key);
   const existing = data.users.find((u) => u.id === form?.id);
   function fromRoles(roles: string[], legacy = false) {
-    if (roles.some((role) => role === "admin" || role === "super_admin")) return activeKeys;
+    if (roles.includes("super_admin")) return activeKeys;
     const activeRoles = roles.filter((slug) =>
       data.roles.some((role) => role.slug === slug && role.is_active),
     );
@@ -98,7 +98,7 @@ export function UsersPage() {
     try {
       await save({ data: parsed.data });
       setForm(null);
-      toast.success(rolesChanged ? "User saved. Module exceptions were cleared." : "User saved");
+      toast.success("User saved");
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save user");
@@ -354,14 +354,23 @@ export function UsersPage() {
                           const roles = checked
                             ? [...form.roles, role.slug]
                             : form.roles.filter((r) => r !== role.slug);
-                          setForm({
-                            ...form,
-                            roles,
-                            modules: fromRoles(
-                              roles.length ? roles : ["client"],
-                              Boolean(existing?.can_view_all_showings),
-                            ),
-                          });
+                          // Al agregar un rol se marcan sus permisos por defecto; al quitarlo se
+                          // desmarcan los que solo venían de ese rol. Lo demás que elegiste se respeta.
+                          const legacy = Boolean(existing?.can_view_all_showings);
+                          const before = fromRoles(
+                            form.roles.length ? form.roles : ["client"],
+                            legacy,
+                          );
+                          const after = fromRoles(roles.length ? roles : ["client"], legacy);
+                          const modules = [
+                            ...new Set([
+                              ...form.modules.filter(
+                                (key) => !before.includes(key) || after.includes(key),
+                              ),
+                              ...after.filter((key) => !before.includes(key)),
+                            ]),
+                          ];
+                          setForm({ ...form, roles, modules });
                         }}
                       />
                       <Label htmlFor={`user-role-${role.slug}`}>
@@ -376,17 +385,17 @@ export function UsersPage() {
                   role="status"
                   className="rounded-md border border-copper/30 bg-copper/10 p-3 text-sm"
                 >
-                  Changing roles clears all module exceptions. Users with no selected roles receive
-                  Client.
+                  The default permissions of the selected roles were checked below. You can uncheck
+                  any of them before saving. Users with no selected roles receive Client.
                 </p>
               )}
               <ModuleCheckboxes
                 modules={data.modules}
                 value={form.modules}
                 fromRoles={roleModules}
-                disabled={rolesChanged || busy}
+                disabled={busy}
                 onChange={(modules) => setForm({ ...form, modules })}
-                fullAccess={form.roles.some((r) => r === "admin" || r === "super_admin")}
+                fullAccess={form.roles.includes("super_admin")}
                 canGrantSensitive={isAdmin}
               />
               {error && (

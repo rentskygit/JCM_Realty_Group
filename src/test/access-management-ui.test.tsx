@@ -163,12 +163,23 @@ describe("access management forms", () => {
       }),
     );
   });
-  it("resets module selections when roles change", () => {
+  it("preselects role defaults when roles change and lets them be removed", async () => {
     mount(<UsersPage />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Test Adviser" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Adviser" }));
-    expect(screen.getByRole("checkbox", { name: "Showings" })).not.toBeChecked();
+    // Showings was an extra permission chosen for this user, so it stays.
+    expect(screen.getByRole("checkbox", { name: "Showings" })).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Adviser" }));
+    expect(screen.getByRole("checkbox", { name: /Clients/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Clients/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Clients/ }));
     expect(screen.getByRole("checkbox", { name: /Clients/ })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save user" }));
+    await waitFor(() =>
+      expect(mocks.saveUser).toHaveBeenCalledWith({
+        data: expect.objectContaining({ id, roles: ["adviser"], modules: ["showings"] }),
+      }),
+    );
   });
   it("only deletes a user after confirmation", async () => {
     mount(<UsersPage />);
