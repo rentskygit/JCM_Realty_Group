@@ -17,16 +17,17 @@ export type Database = {
       applications: {
         Row: {
           created_at: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           last_edited_by: string | null
           submitted_at: string | null
           updated_at: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           last_edited_by?: string | null
           submitted_at?: string | null
@@ -35,7 +36,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           last_edited_by?: string | null
           submitted_at?: string | null
@@ -73,6 +74,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -123,6 +125,7 @@ export type Database = {
           role: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_adviser_id?: string | null
           can_view_all_showings?: boolean | null
@@ -206,6 +209,7 @@ export type Database = {
           virtual_tour_url: string | null
           zip_code: string
         }
+        ComputedFields: never
         Insert: {
           address: string
           allow_cats?: boolean | null
@@ -334,6 +338,7 @@ export type Database = {
           option_id: string
           property_id: string
         }
+        ComputedFields: never
         Insert: {
           option_id: string
           property_id: string
@@ -370,6 +375,7 @@ export type Database = {
           slug: string
           sort_order: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -401,6 +407,7 @@ export type Database = {
           property_id: string
           sort_order: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -438,6 +445,7 @@ export type Database = {
           slug: string
           sort_order: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           group_name: string
@@ -465,6 +473,7 @@ export type Database = {
           option_id: string
           property_id: string
         }
+        ComputedFields: never
         Insert: {
           option_id: string
           property_id: string
@@ -499,6 +508,7 @@ export type Database = {
           title: string | null
           video_path: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -534,6 +544,7 @@ export type Database = {
           user_id: string | null
           viewed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           ip_address?: string | null
@@ -570,16 +581,17 @@ export type Database = {
       qualifications: {
         Row: {
           created_at: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           last_edited_by: string | null
           submitted_at: string | null
           updated_at: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           last_edited_by?: string | null
           submitted_at?: string | null
@@ -588,7 +600,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           last_edited_by?: string | null
           submitted_at?: string | null
@@ -618,6 +630,7 @@ export type Database = {
           module_key: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           module_key: string
@@ -655,6 +668,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -688,6 +702,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -696,7 +711,7 @@ export type Database = {
           showing_date: string
           showing_time: string
           status?: string | null
-          time_order?: number | null
+          time_order?: never
           updated_at?: string
           user_id: string
         }
@@ -708,7 +723,7 @@ export type Database = {
           showing_date?: string
           showing_time?: string
           status?: string | null
-          time_order?: number | null
+          time_order?: never
           updated_at?: string
           user_id?: string
         }
@@ -737,6 +752,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           granted: boolean
@@ -769,6 +785,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -822,10 +839,10 @@ export type Database = {
       has_module: { Args: { _module: string; _uid: string }; Returns: boolean }
       has_role: { Args: { _role: string; _uid: string }; Returns: boolean }
       is_admin:
-        | { Args: never; Returns: boolean }
+        | { Args: Record<PropertyKey, never>; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
       is_staff:
-        | { Args: never; Returns: boolean }
+        | { Args: Record<PropertyKey, never>; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
       list_clients_page: {
         Args: {
@@ -857,8 +874,7 @@ export type Database = {
         Args: { p_action: string; p_actor: string; p_data: Json }
         Returns: string
       }
-      my_modules: { Args: never; Returns: string[] }
-      property_view_stats: { Args: { p_property_id: string }; Returns: Json }
+      my_modules: { Args: Record<PropertyKey, never>; Returns: string[] }
       save_property_form: {
         Args: {
           p_amenities: string[]
@@ -869,12 +885,7 @@ export type Database = {
         Returns: string
       }
       save_staff_application: {
-        Args: {
-          p_actor: string
-          p_data: Json
-          p_id: string
-          p_user_id: string
-        }
+        Args: { p_actor: string; p_data: Json; p_id: string; p_user_id: string }
         Returns: string
       }
       save_staff_qualification: {
@@ -890,15 +901,6 @@ export type Database = {
       set_client_adviser: {
         Args: { p_actor: string; p_agent_id: string; p_client_id: string }
         Returns: undefined
-      }
-      track_property_view: {
-        Args: {
-          p_ip: string
-          p_property_id: string
-          p_user_agent: string
-          p_user_id: string
-        }
-        Returns: boolean
       }
     }
     Enums: {
