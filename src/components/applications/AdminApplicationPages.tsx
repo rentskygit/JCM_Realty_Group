@@ -337,6 +337,7 @@ function AdminApplicationForm({ application: a }: { application?: ApplicationRec
       </div>
       <ApplicationForm
         userId={user.id}
+        documentsUserId={a?.user_id ?? userId}
         staff
         {...(a ? { applicationId: a.id } : {})}
         initialData={a?.data ?? empty}

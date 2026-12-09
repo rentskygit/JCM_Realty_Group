@@ -38,6 +38,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@/components/site/SiteHeader", () => ({ SiteHeader: () => null }));
+vi.mock("@/components/applications/ApplicationDocuments", () => ({
+  ApplicationDocuments: () => null,
+}));
 vi.mock("@/components/site/SiteFooter", () => ({ SiteFooter: () => null }));
 import { ProfilePage } from "@/components/account/ProfilePage";
 beforeEach(() => {

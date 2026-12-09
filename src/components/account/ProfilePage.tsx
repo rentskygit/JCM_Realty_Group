@@ -10,6 +10,7 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { ApplicationDocuments } from "@/components/applications/ApplicationDocuments";
 import {
   personalInformationSchema,
   currentPasswordSchema,
@@ -338,6 +339,7 @@ export function ProfilePage() {
               )}
             </dl>
           </section>
+          {user && <ApplicationDocuments userId={user.id} title="My documents" />}
         </div>
         <Dialog
           open={emailDialog}

@@ -15,6 +15,7 @@ import {
 } from "@/lib/application-validation";
 import type { AppData } from "@/lib/forms/application-schema";
 import { ApplicationForm } from "./ApplicationForm";
+import { ApplicationDocuments } from "./ApplicationDocuments";
 import {
   ApplicationDetails,
   ApplicationMeta,
@@ -104,6 +105,7 @@ export function MyApplicationForm({ edit = false }: { edit?: boolean }) {
         <h1 className="mb-8 text-3xl">{edit ? "Edit Application" : "New Application"}</h1>
         <ApplicationForm
           userId={user.id}
+          documentsUserId={user.id}
           {...(edit && a ? { applicationId: a.id } : {})}
           initialData={initial}
           onSubmit={async (data) => {
@@ -172,6 +174,11 @@ function DetailContent({ id, staff, a }: { id: string; staff: boolean; a: Applic
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="order-2 min-w-0 lg:order-1">
           <ApplicationDetails data={a.data} />
+          {a.user_id && (
+            <div className="mt-8">
+              <ApplicationDocuments userId={a.user_id} readOnly />
+            </div>
+          )}
         </div>
         <div className="order-1 lg:order-2">
           <ApplicationMeta application={a} {...(user ? { currentUserId: user.id } : {})} />

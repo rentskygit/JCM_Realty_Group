@@ -13,6 +13,7 @@ import {
 } from "@/lib/forms/application-schema";
 import { applicationDataInput, applicationErrors, localToday } from "@/lib/application-validation";
 import { ApplicationField } from "./ApplicationField";
+import { ApplicationDocuments } from "./ApplicationDocuments";
 
 const emptyData: AppData = {};
 
@@ -32,6 +33,7 @@ export function ApplicationForm({
   staff = false,
   onSubmit,
   submitDisabled = false,
+  documentsUserId = "",
 }: {
   userId: string;
   applicationId?: string;
@@ -39,6 +41,8 @@ export function ApplicationForm({
   staff?: boolean;
   onSubmit: (data: AppData) => Promise<void>;
   submitDisabled?: boolean;
+  /** Dueño de los documentos (el cliente). Vacío = no se muestra la sección. */
+  documentsUserId?: string;
 }) {
   const [data, setData] = useState<AppData>(() => withAutoToday(initialData));
   const [pageKey, setPageKey] = useState<AppPageKey>("rental_application");
@@ -226,6 +230,11 @@ export function ApplicationForm({
           </fieldset>
         </div>
       </section>
+      {last && documentsUserId && (
+        <div className="mt-6">
+          <ApplicationDocuments userId={documentsUserId} />
+        </div>
+      )}
       {failure && (
         <p role="alert" className="mt-5 text-sm text-destructive">
           {failure}
