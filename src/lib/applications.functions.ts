@@ -41,7 +41,11 @@ export const getMyApplication = createServerFn({ method: "POST" })
         .select("name")
         .eq("id", result.data.last_edited_by)
         .maybeSingle();
-      if (editor.error) throw new Error("Couldn't load the last editor.");
+      // El nombre de quien editó es solo informativo: si falla, la application igual se muestra.
+      if (editor.error) {
+        console.error("[applications] Couldn't load the last editor:", editor.error.message);
+        return result.data;
+      }
       return { ...result.data, editor: editor.data };
     }
     return result.data;

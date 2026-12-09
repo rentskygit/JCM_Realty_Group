@@ -65,7 +65,10 @@ function FilterSelect({
     <div className="min-w-0 space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="h-11">
+        <SelectTrigger
+          id={id}
+          className="h-11 min-w-0 text-left [&>span]:block [&>span]:min-w-0 [&>span]:truncate"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="max-w-[min(36rem,calc(100vw-2rem))]">{children}</SelectContent>
@@ -353,8 +356,8 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
           if (!open && !saving) setSelected(null);
         }}
       >
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-lg overflow-hidden">
+          <DialogHeader className="min-w-0">
             <DialogTitle>Assign client</DialogTitle>
             <DialogDescription>
               Assigning an agent and/or property of interest to {selected?.name || "this client"}.
@@ -366,7 +369,7 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
               e.preventDefault();
               void save();
             }}
-            className="space-y-5"
+            className="min-w-0 space-y-5"
           >
             <FilterSelect id="assign-agent" label="Agent" value={agentId} onChange={setAgentId}>
               <SelectItem value="unassigned">— Not assigned —</SelectItem>
