@@ -67,7 +67,8 @@ export function ModuleCheckboxes({
             {modules.find((m) => m.key === group)?.name ?? "Modules"}
           </legend>
           {modules
-            .filter((m) => (m.parent_key ?? "") === group && m.is_active)
+            // Se listan TODOS los módulos; los inactivos aparecen deshabilitados.
+            .filter((m) => (m.parent_key ?? "") === group)
             .map((module) => (
               <div key={module.key} className="flex items-start gap-3">
                 <Checkbox
@@ -75,6 +76,7 @@ export function ModuleCheckboxes({
                   checked={value.includes(module.key)}
                   disabled={
                     disabled ||
+                    !module.is_active ||
                     (!canGrantSensitive &&
                       SENSITIVE_MODULES.includes(module.key) &&
                       !value.includes(module.key))
@@ -88,6 +90,9 @@ export function ModuleCheckboxes({
                 <div className="min-w-0">
                   <Label htmlFor={`module-${module.key}`} className="flex flex-wrap gap-2">
                     {module.name}
+                    {!module.is_active && (
+                      <span className="text-xs font-normal text-muted-foreground">inactive</span>
+                    )}
                     {fromRoles.includes(module.key) &&
                       (value.includes(module.key) ? (
                         <span className="text-xs font-normal text-muted-foreground">from role</span>

@@ -60,3 +60,10 @@ on conflict (id) do update
       allowed_mime_types = excluded.allowed_mime_types;
 -- (No se crean políticas de storage para este bucket a propósito: ningún usuario puede
 --  leerlo ni escribirlo directamente; todo pasa por el servidor con enlaces temporales.)
+
+-- 4. Que la API de Supabase vea la tabla nueva de inmediato
+notify pgrst, 'reload schema';
+
+-- 5. Comprobación: debe mostrar "application_documents" y "1"
+select to_regclass('public.application_documents') as tabla,
+       (select count(*) from storage.buckets where id = 'application-documents') as bucket;

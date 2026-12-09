@@ -11,6 +11,7 @@ import { AuthForm, Field } from "@/components/site/AuthForm";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { safeShowingReturn } from "@/lib/showings";
+import { useRedirectSignedIn } from "@/hooks/useRedirectSignedIn";
 export const Route = createFileRoute("/register")({
   validateSearch: (s: Record<string, unknown>): { returnTo?: string } =>
     typeof s["returnTo"] === "string" ? { returnTo: safeShowingReturn(s["returnTo"]) } : {},
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/register")({
 });
 function Register() {
   const { returnTo } = Route.useSearch();
+  const { checking } = useRedirectSignedIn(returnTo);
   const navigate = useNavigate();
   const [success, setSuccess] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,6 +64,7 @@ function Register() {
       2000,
     );
   }
+  if (checking) return null;
   return (
     <AuthForm title="Create your account">
       {success ? (

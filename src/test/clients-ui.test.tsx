@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   allowed: true,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/components/admin/ClientDetailPage", () => ({ ClientView: () => null }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => m.navigate,
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -45,7 +46,7 @@ vi.mock("@/lib/clients-query", () => ({
   agentsQuery: { key: "agents" },
   clientPropertiesQuery: { key: "properties" },
 }));
-vi.mock("@/lib/clients.functions", () => ({ assignClient: m.assign }));
+vi.mock("@/lib/clients.functions", () => ({ assignClient: m.assign, setClientProperty: vi.fn() }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ hasModule: () => m.allowed }) }));
 import { ClientsPage } from "@/components/admin/ClientsPage";
 beforeEach(() => {

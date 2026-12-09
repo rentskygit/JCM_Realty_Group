@@ -54,7 +54,19 @@ async function listFor(userId: string): Promise<ApplicationDocument[]> {
     .eq("user_id", userId)
     .order("sort_order")
     .order("created_at");
-  if (error) throw new Error("Couldn't load documents.");
+  if (error) {
+    // El detalle real queda en la Terminal / logs del servidor (nunca incluye claves).
+    console.error("[documents] list failed:", error.code, error.message);
+    if (
+      error.code === "42P01" ||
+      error.code === "PGRST205" ||
+      /application_documents/.test(error.message)
+    )
+      throw new Error(
+        "Documents aren't set up yet: run docs/sql/paso-13-documentos.sql in the Supabase SQL Editor.",
+      );
+    throw new Error("Couldn't load documents.");
+  }
   const rows = data ?? [];
   // Enlaces temporales (10 minutos): sirven para ver o descargar, luego caducan.
   const signed = rows.length

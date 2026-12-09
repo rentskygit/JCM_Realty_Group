@@ -2,11 +2,20 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { UserPlus, FileCheck2, FileText, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import {
+  UserPlus,
+  FileCheck2,
+  FileText,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  X,
+  Eye,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { clientsQuery, agentsQuery, clientPropertiesQuery } from "@/lib/clients-query";
-import { assignClient } from "@/lib/clients.functions";
+import { assignClient, setClientProperty } from "@/lib/clients.functions";
 import {
   clientsFilters,
   defaultClientsFilters,
@@ -19,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ClientView } from "@/components/admin/ClientDetailPage";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -54,17 +64,21 @@ function FilterSelect({
   value,
   onChange,
   children,
+  disabled = false,
+  hint,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   children: React.ReactNode;
+  disabled?: boolean;
+  hint?: string;
 }) {
   return (
     <div className="min-w-0 space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <Select value={value} onValueChange={onChange}>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger
           id={id}
           className="h-11 min-w-0 text-left [&>span]:block [&>span]:min-w-0 [&>span]:truncate"
@@ -73,10 +87,17 @@ function FilterSelect({
         </SelectTrigger>
         <SelectContent className="max-w-[min(36rem,calc(100vw-2rem))]">{children}</SelectContent>
       </Select>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
-export function ClientsPage({ filters }: { filters: ClientsFilters }) {
+export function ClientsPage({
+  filters,
+  view,
+}: {
+  filters: ClientsFilters;
+  view?: string | undefined;
+}) {
   const { data } = useSuspenseQuery(clientsQuery(filters));
   const { data: agents } = useSuspenseQuery(agentsQuery);
   const { data: properties } = useSuspenseQuery(clientPropertiesQuery);
@@ -84,6 +105,9 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const assign = useServerFn(assignClient);
+  const setProperty = useServerFn(setClientProperty);
+  // Sin "clients_assign" (p. ej. Advisers) solo se puede cambiar la propiedad de interés.
+  const canAssignAgent = hasModule("clients_assign");
   const [draft, setDraft] = useState(filters);
   const [selected, setSelected] = useState<ClientRow | null>(null);
   const [agentId, setAgentId] = useState("unassigned");
@@ -110,8 +134,12 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
     setSaving(true);
     setError("");
     try {
-      await assign({ data: input.data });
-      toast.success("Client assignment updated");
+      if (canAssignAgent) await assign({ data: input.data });
+      else
+        await setProperty({
+          data: { clientId: input.data.clientId, propertyId: input.data.propertyId },
+        });
+      toast.success(canAssignAgent ? "Client assignment updated" : "Property of interest updated");
       await qc.invalidateQueries({ queryKey: ["clients"] });
       setSelected(null);
     } catch (e) {
@@ -210,146 +238,169 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
           </Button>
         </div>
       </form>
-      <div className="mb-5 flex items-center gap-3">
-        <h2 className="text-xl">All clients</h2>
-        <Badge variant="secondary">{data.total}</Badge>
-      </div>
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-muted">
-            <tr>
-              {[
-                "Client",
-                "Email",
-                "Phone",
-                "Status",
-                "Property of interest",
-                "Assigned agent",
-                "Actions",
-              ].map((v) => (
-                <th key={v} className="whitespace-nowrap p-4 font-medium">
-                  {v}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.rows.map((c) => (
-              <tr key={c.id} className="border-b border-border last:border-0">
-                <td className="p-4">
-                  <div className="flex min-w-40 items-center gap-3">
-                    <Initial name={c.name} />
-                    <span className="font-medium">{c.name || "—"}</span>
-                  </div>
-                </td>
-                <td className="max-w-56 break-all p-4">{c.email || "—"}</td>
-                <td className="whitespace-nowrap p-4">{formatClientPhone(c.phone)}</td>
-                <td className="p-4">
-                  <Badge variant="outline" className={statusStyles[c.status]}>
-                    {c.status.charAt(0).toUpperCase() + c.status.slice(1)}
-                  </Badge>
-                </td>
-                <td className="min-w-44 p-4">
-                  {c.property ? `${c.property.address} — ${c.property.unit_type}` : "—"}
-                </td>
-                <td className="min-w-44 p-4">
-                  {c.agent ? (
-                    <div className="flex items-center gap-3">
-                      <Initial name={c.agent.name} />
-                      <span>{c.agent.name || "—"}</span>
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">Not assigned</span>
-                  )}
-                </td>
-                <td className="p-4">
-                  <div className="flex gap-2">
-                    {hasModule("clients_assign") && (
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        title="Assign"
-                        aria-label={`Assign ${c.name || "client"}`}
-                        onClick={() => open(c)}
-                      >
-                        <UserPlus />
-                      </Button>
-                    )}
-                    {c.qualification_id && hasModule("qualifications") && (
-                      <Button asChild size="icon" variant="ghost">
-                        <Link
-                          to="/admin/qualifications/$id"
-                          params={{ id: c.qualification_id }}
-                          aria-label="View qualification"
-                          title="View qualification"
+      {view ? (
+        <ClientView
+          id={view}
+          onBack={() => void navigate({ to: "/admin/clients", search: filters })}
+        />
+      ) : (
+        <>
+          <div className="mb-5 flex items-center gap-3">
+            <h2 className="text-xl">All clients</h2>
+            <Badge variant="secondary">{data.total}</Badge>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border bg-muted">
+                <tr>
+                  {[
+                    "Client",
+                    "Email",
+                    "Phone",
+                    "Status",
+                    "Property of interest",
+                    "Assigned agent",
+                    "Actions",
+                  ].map((v) => (
+                    <th key={v} className="whitespace-nowrap p-4 font-medium">
+                      {v}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((c) => (
+                  <tr key={c.id} className="border-b border-border last:border-0">
+                    <td className="p-4">
+                      <div className="flex min-w-40 items-center gap-3">
+                        <Initial name={c.name} />
+                        <span className="font-medium">{c.name || "—"}</span>
+                      </div>
+                    </td>
+                    <td className="max-w-56 break-all p-4">{c.email || "—"}</td>
+                    <td className="whitespace-nowrap p-4">{formatClientPhone(c.phone)}</td>
+                    <td className="p-4">
+                      <Badge variant="outline" className={statusStyles[c.status]}>
+                        {c.status.charAt(0).toUpperCase() + c.status.slice(1)}
+                      </Badge>
+                    </td>
+                    <td className="min-w-44 p-4">
+                      {c.property ? `${c.property.address} — ${c.property.unit_type}` : "—"}
+                    </td>
+                    <td className="min-w-44 p-4">
+                      {c.agent ? (
+                        <div className="flex items-center gap-3">
+                          <Initial name={c.agent.name} />
+                          <span>{c.agent.name || "—"}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">Not assigned</span>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      <div className="flex gap-2">
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          title="View client"
+                          aria-label={`View ${c.name || "client"}`}
+                          onClick={() =>
+                            void navigate({
+                              to: "/admin/clients",
+                              search: { ...filters, view: c.id },
+                            })
+                          }
                         >
-                          <FileCheck2 />
-                        </Link>
-                      </Button>
-                    )}
-                    {c.application_id && hasModule("applications") && (
-                      <Button asChild size="icon" variant="ghost">
-                        <Link
-                          to="/admin/applications/$id"
-                          params={{ id: c.application_id }}
-                          aria-label="View application"
-                          title="View application"
-                        >
-                          <FileText />
-                        </Link>
-                      </Button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {!data.rows.length && (
-              <tr>
-                <td colSpan={7} className="p-12 text-center text-muted-foreground">
-                  No clients match the current filters.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <div className="mt-5 flex items-center justify-between gap-4 text-sm">
-        <span>
-          Page {filters.page} of {pages}
-        </span>
-        <div className="flex gap-2">
-          <Button
-            size="icon"
-            variant="outline"
-            title="Previous page"
-            aria-label="Previous page"
-            disabled={filters.page <= 1}
-            onClick={() =>
-              void navigate({
-                to: "/admin/clients",
-                search: { ...filters, page: filters.page - 1 },
-              })
-            }
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            size="icon"
-            variant="outline"
-            title="Next page"
-            aria-label="Next page"
-            disabled={filters.page >= pages}
-            onClick={() =>
-              void navigate({
-                to: "/admin/clients",
-                search: { ...filters, page: filters.page + 1 },
-              })
-            }
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-      </div>
+                          <Eye />
+                        </Button>
+                        {hasModule("clients") && (
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            title="Assign"
+                            aria-label={`Assign ${c.name || "client"}`}
+                            onClick={() => open(c)}
+                          >
+                            <UserPlus />
+                          </Button>
+                        )}
+                        {c.qualification_id && hasModule("qualifications") && (
+                          <Button asChild size="icon" variant="ghost">
+                            <Link
+                              to="/admin/qualifications/$id"
+                              params={{ id: c.qualification_id }}
+                              aria-label="View qualification"
+                              title="View qualification"
+                            >
+                              <FileCheck2 />
+                            </Link>
+                          </Button>
+                        )}
+                        {c.application_id && hasModule("applications") && (
+                          <Button asChild size="icon" variant="ghost">
+                            <Link
+                              to="/admin/applications/$id"
+                              params={{ id: c.application_id }}
+                              aria-label="View application"
+                              title="View application"
+                            >
+                              <FileText />
+                            </Link>
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {!data.rows.length && (
+                  <tr>
+                    <td colSpan={7} className="p-12 text-center text-muted-foreground">
+                      No clients match the current filters.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-5 flex items-center justify-between gap-4 text-sm">
+            <span>
+              Page {filters.page} of {pages}
+            </span>
+            <div className="flex gap-2">
+              <Button
+                size="icon"
+                variant="outline"
+                title="Previous page"
+                aria-label="Previous page"
+                disabled={filters.page <= 1}
+                onClick={() =>
+                  void navigate({
+                    to: "/admin/clients",
+                    search: { ...filters, page: filters.page - 1 },
+                  })
+                }
+              >
+                <ChevronLeft />
+              </Button>
+              <Button
+                size="icon"
+                variant="outline"
+                title="Next page"
+                aria-label="Next page"
+                disabled={filters.page >= pages}
+                onClick={() =>
+                  void navigate({
+                    to: "/admin/clients",
+                    search: { ...filters, page: filters.page + 1 },
+                  })
+                }
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
       <Dialog
         open={Boolean(selected)}
         onOpenChange={(open) => {
@@ -358,9 +409,11 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
       >
         <DialogContent className="w-[calc(100%-2rem)] max-w-lg overflow-hidden">
           <DialogHeader className="min-w-0">
-            <DialogTitle>Assign client</DialogTitle>
+            <DialogTitle>{canAssignAgent ? "Assign client" : "Property of interest"}</DialogTitle>
             <DialogDescription>
-              Assigning an agent and/or property of interest to {selected?.name || "this client"}.
+              {canAssignAgent
+                ? `Assigning an agent and/or property of interest to ${selected?.name || "this client"}.`
+                : `Choose the property of interest for ${selected?.name || "this client"}.`}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -371,7 +424,16 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
             }}
             className="min-w-0 space-y-5"
           >
-            <FilterSelect id="assign-agent" label="Agent" value={agentId} onChange={setAgentId}>
+            <FilterSelect
+              id="assign-agent"
+              label="Agent"
+              value={agentId}
+              onChange={setAgentId}
+              disabled={!canAssignAgent}
+              {...(canAssignAgent
+                ? {}
+                : { hint: "Only Admin, Manager and Super Admin users can change the agent." })}
+            >
               <SelectItem value="unassigned">— Not assigned —</SelectItem>
               {selected?.agent && !agents.some((a) => a.id === selected.agent?.id) && (
                 <SelectItem value={selected.agent.id}>
@@ -422,7 +484,7 @@ export function ClientsPage({ filters }: { filters: ClientsFilters }) {
                 Cancel
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Saving…" : "Save assignment"}
+                {saving ? "Saving…" : canAssignAgent ? "Save assignment" : "Save property"}
               </Button>
             </DialogFooter>
           </form>

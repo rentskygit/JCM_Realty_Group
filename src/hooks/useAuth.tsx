@@ -32,6 +32,28 @@ type AuthState = {
 };
 const AuthContext = createContext<AuthState | null>(null);
 
+// ---- La sesión vence tras 10 horas sin actividad ----
+const IDLE_LIMIT_MS = 10 * 60 * 60 * 1000;
+const ACTIVITY_KEY = "jcm.lastActivity";
+function lastActivity() {
+  try {
+    return Number(localStorage.getItem(ACTIVITY_KEY) ?? 0);
+  } catch {
+    return 0;
+  }
+}
+export function markSessionActivity() {
+  try {
+    localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
+  } catch {
+    /* sin almacenamiento: solo se pierde el control de inactividad */
+  }
+}
+function idleExpired() {
+  const last = lastActivity();
+  return last > 0 && Date.now() - last > IDLE_LIMIT_MS;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -60,8 +82,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     let version = 0;
+    // Si la última actividad fue hace más de 10 horas, la sesión guardada ya no sirve.
+    const expiredOnOpen = idleExpired();
     async function sync() {
       const v = ++version;
+      if (expiredOnOpen && version === 1) {
+        await supabase.auth.signOut({ scope: "local" });
+        try {
+          localStorage.removeItem(ACTIVITY_KEY);
+        } catch {
+          /* ignore */
+        }
+      }
       const {
         data: { user: current },
       } = await supabase.auth.getUser();
@@ -101,6 +133,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data.subscription.unsubscribe();
     };
   }, [router]);
+  // Mientras haya sesión: registrar actividad y cerrar la sesión tras 10 h sin usarla.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    if (!lastActivity()) markSessionActivity();
+    let lastWrite = 0;
+    const touch = () => {
+      const now = Date.now();
+      if (now - lastWrite < 60_000) return;
+      if (idleExpired()) return void expire();
+      lastWrite = now;
+      markSessionActivity();
+    };
+    async function expire() {
+      await qc.cancelQueries();
+      qc.clear();
+      await supabase.auth.signOut();
+      try {
+        localStorage.removeItem(ACTIVITY_KEY);
+      } catch {
+        /* ignore */
+      }
+      toast.info("Your session expired after 10 hours of inactivity. Please log in again.");
+      await navigate({ to: "/login", replace: true });
+    }
+    const check = () => {
+      if (idleExpired()) void expire();
+    };
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    for (const e of events) window.addEventListener(e, touch, { passive: true });
+    document.addEventListener("visibilitychange", check);
+    const timer = window.setInterval(check, 60_000);
+    return () => {
+      for (const e of events) window.removeEventListener(e, touch);
+      document.removeEventListener("visibilitychange", check);
+      window.clearInterval(timer);
+    };
+  }, [userId, qc, navigate]);
   async function signOut() {
     await qc.cancelQueries();
     qc.clear();

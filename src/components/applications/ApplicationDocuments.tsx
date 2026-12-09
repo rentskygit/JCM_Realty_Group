@@ -170,6 +170,15 @@ export function ApplicationDocuments({
         <p className="mt-2 text-sm text-muted-foreground" role="alert">
           {docs.error instanceof Error ? docs.error.message : "Couldn't load documents."}
         </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          onClick={() => void docs.refetch()}
+        >
+          Try again
+        </Button>
       </section>
     );
 

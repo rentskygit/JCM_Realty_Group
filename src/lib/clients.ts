@@ -9,6 +9,9 @@ export const clientsFilters = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
 });
 export type ClientsFilters = z.infer<typeof clientsFilters>;
+// Búsqueda de la página: filtros + cliente abierto (?view=<id>), que no afecta la lista.
+export const clientsSearch = clientsFilters.extend({ view: z.uuid().optional().catch(undefined) });
+export type ClientsSearch = z.infer<typeof clientsSearch>;
 export const defaultClientsFilters: ClientsFilters = {
   search: "",
   status: "all",

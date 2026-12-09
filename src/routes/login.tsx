@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -8,6 +8,8 @@ import { loginSchema } from "@/lib/auth-validation";
 import { AuthForm, Field } from "@/components/site/AuthForm";
 import { Button } from "@/components/ui/button";
 import { safeShowingReturn } from "@/lib/showings";
+import { useRedirectSignedIn } from "@/hooks/useRedirectSignedIn";
+import { markSessionActivity } from "@/hooks/useAuth";
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>): { returnTo?: string } =>
     typeof s["returnTo"] === "string" ? { returnTo: safeShowingReturn(s["returnTo"]) } : {},
@@ -24,8 +26,8 @@ export const Route = createFileRoute("/login")({
   component: Login,
 });
 function Login() {
-  const navigate = useNavigate();
   const { returnTo } = Route.useSearch();
+  const { checking } = useRedirectSignedIn(returnTo);
   const {
     register,
     handleSubmit,
@@ -37,11 +39,10 @@ function Login() {
       toast.error("Invalid email or password");
       return;
     }
-    const destination = safeShowingReturn(returnTo);
-    if (destination.startsWith("/apartments/"))
-      await navigate({ to: "/apartments/$slug", params: { slug: destination.slice(12) } });
-    else await navigate({ to: "/dashboard" });
+    // Al iniciar sesión se va a la portada (lo hace useRedirectSignedIn).
+    markSessionActivity();
   }
+  if (checking) return null;
   return (
     <AuthForm title="Welcome back">
       <form onSubmit={handleSubmit(submit)} className="space-y-4" noValidate>
