@@ -175,17 +175,33 @@ export const getDashboardReport = createServerFn({ method: "POST" })
       },
       clients: async () => {
         const list = await clients();
-        const [quals, apps, shows] = await Promise.all([
+        const [quals, apps, shows, pipeline] = await Promise.all([
           rows((s, e) => admin.from("qualifications").select("user_id").range(s, e)),
           rows((s, e) => admin.from("applications").select("user_id").range(s, e)),
           rows((s, e) => admin.from("showings").select("user_id").range(s, e)),
+          rows((s, e) =>
+            admin.from("client_pipeline").select("client_id,status").range(s, e),
+          ).catch(() => [] as { client_id: string; status: string }[]),
         ]);
+        const saved = new Map(pipeline.map((r) => [r.client_id, r.status]));
         const q = new Set(quals.map((r) => r.user_id));
         const a = new Set(apps.map((r) => r.user_id));
         const sh = new Set(shows.map((r) => r.user_id));
-        const stage = (id: string) =>
+        const derived = (id: string) =>
           a.has(id) ? "Application" : sh.has(id) ? "Showing" : q.has(id) ? "Qualified" : "New";
-        const order = ["New", "Qualified", "Showing", "Application"];
+        const stage = (id: string) =>
+          titleCase(saved.get(id) ?? "") === "Unknown"
+            ? derived(id)
+            : titleCase(saved.get(id) ?? "");
+        const order = [
+          "New",
+          "Qualified",
+          "Showing",
+          "Application",
+          "Approved",
+          "Rejected",
+          "Rented",
+        ];
         const stages = countBy(list, (c) => stage(c.id)).sort(
           (x, y) => order.indexOf(x.label) - order.indexOf(y.label),
         );
@@ -196,6 +212,7 @@ export const getDashboardReport = createServerFn({ method: "POST" })
             { label: "New in range", value: list.filter((c) => inRange(c.created_at)).length },
             { label: "With qualification", value: list.filter((c) => q.has(c.id)).length },
             { label: "With application", value: list.filter((c) => a.has(c.id)).length },
+            { label: "Rented", value: list.filter((c) => saved.get(c.id) === "rented").length },
           ],
           charts: [
             {

@@ -19,6 +19,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { propertyFormSchema, propertyDefaults, propertySlug, type PropertyFormValues } from "@/lib/property-form";
 import { propertyFormQuery } from "@/lib/property-form-query";
 import { savePropertyForm, type getPropertyForm } from "@/lib/property-form.functions";
+import { getPropertyRental } from "@/lib/property-activity.functions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { PropertyImages } from "@/components/admin/PropertyImages";
 import { applyPropertyImages } from "@/lib/property-images.functions";
 import { uploadPropertyImages } from "@/lib/property-image-upload";
@@ -80,13 +91,32 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
   const address = watch("address");
   const slug = watch("slug");
   const optionsFor = (group: string) => data.options.filter((option) => option.group_name === group && (option.is_active || Object.values(data.initial ?? {}).some((value) => value === option.id || (Array.isArray(value) && value.includes(option.id)))));
+  const rentalOf = useServerFn(getPropertyRental);
+  // Alerta: la propiedad está rentada por un cliente y se le quiere cambiar el estado.
+  const [unlink, setUnlink] = useState<{ client: string; values: PropertyFormValues } | null>(null);
+  const [unlinking, setUnlinking] = useState(false);
   const submit = handleSubmit(async (values) => {
+    if (savedId && data.initial?.status === "rented" && values.status !== "rented") {
+      try {
+        const rental = await rentalOf({ data: { id: savedId } });
+        if (rental) {
+          setUnlink({ client: rental.name, values });
+          return;
+        }
+      } catch {
+        toast.error("Couldn't check the rental of this property. Please try again.");
+        return;
+      }
+    }
+    await persist(values, false);
+  }, (invalid) => { toast.error("Please check the highlighted fields."); if (invalid.slug) setSlugOpen(true); });
+  async function persist(values: PropertyFormValues, releaseRental: boolean) {
     let propertyId = savedId;
     let detailsSaved = false;
     const progressToast = "property-image-progress";
     try {
       validateImageBatch([], data.images.length, deletedImages.length, pendingImages.length);
-      const saved = await save({ data: { id: propertyId, values } });
+      const saved = await save({ data: { id: propertyId, values, releaseRental } });
       detailsSaved = true;
       propertyId = saved.id;
       setSavedId(propertyId);
@@ -100,14 +130,46 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
         stagedUploads.current = null;
       }
     } catch (error) {
+      if (error instanceof Error && error.message === "RENTAL_LINKED") {
+        toast.error("This property is rented by a client. Confirm to undo the rental and try again.");
+        return;
+      }
       toast.error(`${detailsSaved ? "Property details are saved. " : ""}${error instanceof Error ? error.message : "Couldn't save images."}${stagedUploads.current ? " Save again to retry image changes." : ""}`);
       return;
     } finally { toast.dismiss(progressToast); setUploadProgress(null); }
     toast.success("Property saved");
     for (const key of ["admin-properties", "admin-property-form", "apartments", "apartment-detail", "home-stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    if (releaseRental) void queryClient.invalidateQueries({ queryKey: ["clients"] });
     await navigate({ to: "/admin/properties", search: {} });
-  }, (invalid) => { toast.error("Please check the highlighted fields."); if (invalid.slug) setSlugOpen(true); });
+  }
   return <>
+    <AlertDialog open={Boolean(unlink)} onOpenChange={(open) => { if (!open && !unlinking) setUnlink(null); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>This property has a client linked to its rental</AlertDialogTitle>
+          <AlertDialogDescription>
+            <strong>{unlink?.client}</strong> is linked to the rental of this property. Do you want to undo the rental and unlink the client?
+            The client will go back to their previous status (the history is kept) and the property will change to{" "}
+            <strong>{unlink?.values.status === "inactive" ? "Inactive" : "Active"}</strong>.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={unlinking}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={unlinking}
+            onClick={(event) => {
+              event.preventDefault();
+              const pending = unlink;
+              if (!pending) return;
+              setUnlinking(true);
+              void persist(pending.values, true).finally(() => { setUnlinking(false); setUnlink(null); });
+            }}
+          >
+            {unlinking ? "Saving…" : "Yes, undo rental"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     <Button asChild variant="ghost" className="mb-4 -ml-3"><Link to="/admin/properties" search={{}}><ArrowLeft />Properties</Link></Button>
     <h1 className="mb-7 text-3xl">{savedId ? "Edit property" : "New property"}</h1>
     <FormProvider {...methods}><form onSubmit={submit} noValidate className="max-w-5xl">
@@ -141,7 +203,7 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
       <Section title="Screening" icon={ShieldCheck}><TextField name="income_to_rent_ratio" label="Income to rent ratio" numeric /><BooleanControl name="allow_eviction_older_than_5_years" label="Allow eviction older than 5 years" /></Section>
       <Section title="Content" icon={FileText}><div className="md:col-span-2"><TextField name="description" label="Description" rows={6} maxLength={20000} /></div><TextField name="restrictions" label="Restrictions" rows={3} maxLength={10000} placeholder="Public — visible to clients" /><TextField name="internal_restrictions" label="Internal restrictions" rows={3} maxLength={10000} placeholder="Private — admin only" privateNote /></Section>
       <PropertyImages existing={data.images} deleted={deletedImages} pending={pendingImages} onDeleted={setDeletedImages} onPending={setPendingImages} progress={uploadProgress} disabled={isSubmitting || stagedUploads.current !== null} />
-      <Section title="Status" icon={CircleCheck}><SelectField name="status" label="Status" items={[{ id: "active", name: "Active" }, { id: "inactive", name: "Inactive" }]} required /></Section>
+      <Section title="Status" icon={CircleCheck}><SelectField name="status" label="Status" items={[{ id: "active", name: "Active" }, { id: "inactive", name: "Inactive" }, { id: "rented", name: "Rented" }]} required /></Section>
       </fieldset>
       <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-3 border-t border-border bg-background px-3 py-4 sm:px-6"><Button type="button" variant="outline" disabled={isSubmitting} onClick={() => void navigate({ to: "/admin/properties", search: {} })}>Cancel</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <LoaderCircle className="animate-spin" /> : <Check />}{isSubmitting ? "Saving…" : "Save property"}</Button></div>
     </form></FormProvider>

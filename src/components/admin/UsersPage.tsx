@@ -2,12 +2,19 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import PhoneInput from "react-phone-number-input";
-import { Plus, Pencil, Trash2, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Pencil, Search, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -15,14 +22,6 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-} from "@/components/ui/alert-dialog";
 import {
   Table,
   TableHeader,
@@ -33,22 +32,41 @@ import {
 } from "@/components/ui/table";
 import { ModuleCheckboxes } from "@/components/admin/ModuleCheckboxes";
 import { accessUsersQuery } from "@/lib/access-query";
-import { saveAccessUser, deleteAccessUser } from "@/lib/access.functions";
+import { saveAccessUser } from "@/lib/access.functions";
 import { effectiveModules } from "@/lib/module-access";
 import { userInput, type UserInput } from "@/lib/access-validation";
 import { useAuth } from "@/hooks/useAuth";
+import { formatPhone } from "@/lib/phone";
+
+type UserFilters = {
+  search: string;
+  role: string;
+  permissions: "all" | "role" | "custom";
+  module: string;
+};
+const NO_FILTERS: UserFilters = { search: "", role: "all", permissions: "all", module: "all" };
+
+// Un solo rol por usuario: si quedara alguno con varios, se toma el de mayor nivel.
+const ROLE_PRIORITY = ["super_admin", "admin", "manager", "adviser"];
+function primaryRole(roles: string[]) {
+  return (
+    ROLE_PRIORITY.find((r) => roles.includes(r)) ??
+    roles.find((r) => r !== "client") ??
+    roles[0] ??
+    "client"
+  );
+}
 
 export function UsersPage() {
   const { data } = useSuspenseQuery(accessUsersQuery);
   const { user: actor, isAdmin, isSuperAdmin, refreshProfile } = useAuth();
   const qc = useQueryClient();
   const save = useServerFn(saveAccessUser);
-  const remove = useServerFn(deleteAccessUser);
-  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState<UserFilters>(NO_FILTERS);
+  const [applied, setApplied] = useState<UserFilters>(NO_FILTERS);
   const [page, setPage] = useState(1);
   const [form, setForm] = useState<UserInput | null>(null);
   const [initialRoles, setInitialRoles] = useState<string[]>([]);
-  const [deleting, setDeleting] = useState<(typeof data.users)[number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const activeKeys = data.modules.filter((m) => m.is_active).map((m) => m.key);
@@ -74,9 +92,25 @@ export function UsersPage() {
   const rolesChanged = form
     ? [...form.roles].sort().join(",") !== [...initialRoles].sort().join(",")
     : false;
-  const filtered = data.users.filter((u) =>
-    [u.name, u.email].some((value) => value?.toLowerCase().includes(search.trim().toLowerCase())),
-  );
+  const term = applied.search.trim().toLowerCase();
+  const filtered = data.users.filter((u) => {
+    if (term && ![u.name, u.email, u.phone].some((v) => v?.toLowerCase().includes(term)))
+      return false;
+    if (applied.role !== "all" && !u.roles.includes(applied.role)) return false;
+    if (applied.permissions === "custom" && !u.overrides.length) return false;
+    if (applied.permissions === "role" && u.overrides.length) return false;
+    if (applied.module !== "all") {
+      const access = u.roles.includes("super_admin")
+        ? activeKeys
+        : effectiveModules(
+            fromRoles(u.roles, Boolean(u.can_view_all_showings)),
+            u.overrides,
+            activeKeys,
+          );
+      if (!access.includes(applied.module)) return false;
+    }
+    return true;
+  });
   const pages = Math.max(1, Math.ceil(filtered.length / 20));
   const currentPage = Math.min(page, pages);
   async function refresh() {
@@ -130,24 +164,102 @@ export function UsersPage() {
           New user
         </Button>
       </div>
-      <div className="relative mt-7 max-w-md">
-        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
-        <Input
-          aria-label="Search users by name or email"
-          placeholder="Search name or email"
-          className="pl-9"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-        />
-      </div>
+      <form
+        className="mt-7 border-y border-border py-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setApplied(draft);
+          setPage(1);
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="space-y-2">
+            <Label htmlFor="users-search">Search</Label>
+            <div className="relative">
+              <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+              <Input
+                id="users-search"
+                placeholder="Name, email or phone"
+                className="h-11 pl-9"
+                maxLength={100}
+                value={draft.search}
+                onChange={(e) => setDraft({ ...draft, search: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="users-role">Role</Label>
+            <Select value={draft.role} onValueChange={(role) => setDraft({ ...draft, role })}>
+              <SelectTrigger id="users-role" className="h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All roles</SelectItem>
+                {data.roles.map((r) => (
+                  <SelectItem key={r.slug} value={r.slug}>
+                    {r.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="users-permissions">Permissions</Label>
+            <Select
+              value={draft.permissions}
+              onValueChange={(v) =>
+                setDraft({ ...draft, permissions: v as UserFilters["permissions"] })
+              }
+            >
+              <SelectTrigger id="users-permissions" className="h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="role">Same as their role</SelectItem>
+                <SelectItem value="custom">With individual changes</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="users-module">Has access to</Label>
+            <Select value={draft.module} onValueChange={(module) => setDraft({ ...draft, module })}>
+              <SelectTrigger id="users-module" className="h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Any module</SelectItem>
+                {data.modules.map((m) => (
+                  <SelectItem key={m.key} value={m.key}>
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="mt-5 flex gap-3">
+          <Button type="submit">
+            <Search /> Filter
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setDraft(NO_FILTERS);
+              setApplied(NO_FILTERS);
+              setPage(1);
+            }}
+          >
+            <X /> Clear
+          </Button>
+        </div>
+      </form>
       <div className="mt-5 overflow-x-auto border-y border-border">
         <Table className="min-w-[680px]">
           <TableHeader>
             <TableRow>
-              {["User", "Email", "Phone", "Roles", "Actions"].map((label) => (
+              {["User", "Email", "Phone", "Role", "Actions"].map((label) => (
                 <TableHead key={label}>{label}</TableHead>
               ))}
             </TableRow>
@@ -164,7 +276,7 @@ export function UsersPage() {
                   </div>
                 </TableCell>
                 <TableCell>{user.email}</TableCell>
-                <TableCell>{user.phone || "—"}</TableCell>
+                <TableCell className="whitespace-nowrap">{formatPhone(user.phone)}</TableCell>
                 <TableCell>
                   <div className="flex max-w-60 flex-wrap gap-1">
                     {user.roles.map((role) => (
@@ -187,6 +299,7 @@ export function UsersPage() {
                       onClick={() => {
                         setError("");
                         setInitialRoles(user.roles);
+                        const role = primaryRole(user.roles);
                         setForm({
                           id: user.id,
                           name: user.name ?? "",
@@ -194,9 +307,9 @@ export function UsersPage() {
                           phone: user.phone ?? "",
                           password: "",
                           confirm: "",
-                          roles: user.roles,
+                          roles: [role],
                           modules: effectiveModules(
-                            fromRoles(user.roles, Boolean(user.can_view_all_showings)),
+                            fromRoles([role], Boolean(user.can_view_all_showings)),
                             user.overrides,
                             activeKeys,
                           ),
@@ -204,17 +317,6 @@ export function UsersPage() {
                       }}
                     >
                       <Pencil />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title={actor?.id === user.id ? "You cannot delete yourself" : "Delete user"}
-                      aria-label={`Delete ${user.name || user.email}`}
-                      className="text-destructive"
-                      disabled={actor?.id === user.id}
-                      onClick={() => setDeleting(user)}
-                    >
-                      <Trash2 />
                     </Button>
                   </div>
                 </TableCell>
@@ -334,51 +436,51 @@ export function UsersPage() {
                 </div>
               )}
               <fieldset className="space-y-3">
-                <legend className="mb-3 text-sm font-semibold">Roles</legend>
-                {data.roles
-                  .filter((r) => r.is_active || form.roles.includes(r.slug))
-                  .map((role) => (
-                    <div className="flex gap-3" key={role.slug}>
-                      <Checkbox
-                        id={`user-role-${role.slug}`}
-                        checked={form.roles.includes(role.slug)}
-                        disabled={
-                          !role.is_active ||
-                          (role.slug === "super_admin" && !isSuperAdmin) ||
-                          (role.slug === "admin" && !isAdmin) ||
-                          (form.id === actor?.id &&
-                            initialRoles.includes(role.slug) &&
-                            ["admin", "super_admin"].includes(role.slug))
-                        }
-                        onCheckedChange={(checked) => {
-                          const roles = checked
-                            ? [...form.roles, role.slug]
-                            : form.roles.filter((r) => r !== role.slug);
-                          // Al agregar un rol se marcan sus permisos por defecto; al quitarlo se
-                          // desmarcan los que solo venían de ese rol. Lo demás que elegiste se respeta.
-                          const legacy = Boolean(existing?.can_view_all_showings);
-                          const before = fromRoles(
-                            form.roles.length ? form.roles : ["client"],
-                            legacy,
-                          );
-                          const after = fromRoles(roles.length ? roles : ["client"], legacy);
-                          const modules = [
-                            ...new Set([
-                              ...form.modules.filter(
-                                (key) => !before.includes(key) || after.includes(key),
-                              ),
-                              ...after.filter((key) => !before.includes(key)),
-                            ]),
-                          ];
-                          setForm({ ...form, roles, modules });
-                        }}
-                      />
-                      <Label htmlFor={`user-role-${role.slug}`}>
-                        {role.name}
-                        {!role.is_active && " (Inactive)"}
-                      </Label>
-                    </div>
-                  ))}
+                <legend className="mb-1 text-sm font-semibold">Role</legend>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  A user has only one role. Choosing a role replaces the previous one and checks
+                  that role's permissions below.
+                </p>
+                <RadioGroup
+                  value={form.roles[0] ?? "client"}
+                  onValueChange={(slug) =>
+                    setForm({
+                      ...form,
+                      roles: [slug],
+                      // Los permisos vienen del rol elegido (se pueden ajustar abajo).
+                      modules: fromRoles([slug], Boolean(existing?.can_view_all_showings)),
+                    })
+                  }
+                  className="grid gap-2 sm:grid-cols-2"
+                >
+                  {data.roles
+                    .filter((r) => r.is_active || form.roles.includes(r.slug))
+                    .map((role) => {
+                      const selfLocked =
+                        form.id === actor?.id &&
+                        initialRoles.some((r) => ["admin", "super_admin"].includes(r));
+                      const disabled =
+                        !role.is_active ||
+                        (role.slug === "super_admin" && !isSuperAdmin) ||
+                        (role.slug === "admin" && !isAdmin) ||
+                        (selfLocked && !form.roles.includes(role.slug));
+                      return (
+                        <Label
+                          key={role.slug}
+                          htmlFor={`user-role-${role.slug}`}
+                          className={`flex items-center gap-3 rounded-md border p-3 font-normal ${form.roles.includes(role.slug) ? "border-primary bg-primary/5" : "border-border"} ${disabled ? "opacity-50" : "cursor-pointer"}`}
+                        >
+                          <RadioGroupItem
+                            id={`user-role-${role.slug}`}
+                            value={role.slug}
+                            disabled={disabled}
+                          />
+                          {role.name}
+                          {!role.is_active && " (Inactive)"}
+                        </Label>
+                      );
+                    })}
+                </RadioGroup>
               </fieldset>
               {rolesChanged && (
                 <p
@@ -420,44 +522,6 @@ export function UsersPage() {
           )}
         </DialogContent>
       </Dialog>
-      <AlertDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => {
-          if (!open && !busy) setDeleting(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogTitle>Delete {deleting?.name || deleting?.email}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This permanently removes the account. Qualifications, applications or showings block
-            deletion. Assigned clients will be unassigned.
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={busy}
-              onClick={async () => {
-                if (!deleting) return;
-                setBusy(true);
-                try {
-                  await remove({ data: { id: deleting.id } });
-                  setDeleting(null);
-                  toast.success("User deleted");
-                  await refresh();
-                } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "Couldn't delete user");
-                  await qc.invalidateQueries({ queryKey: ["access-users"] });
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy ? "Deleting…" : "Delete user"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

@@ -34,6 +34,7 @@ import {
 } from "@/lib/clients.functions";
 import { formatClientPhone } from "@/lib/clients";
 import { ApplicationDocuments } from "@/components/applications/ApplicationDocuments";
+import { ClientStatusPanel } from "@/components/admin/ClientStatusPanel";
 import { cn } from "@/lib/utils";
 
 const allShowings = {
@@ -225,86 +226,92 @@ function InfoTab({ client }: { client: Overview }) {
   const completed = steps.filter((s) => s.done).length;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <Panel>
-        <h3 className="mb-4 font-semibold">Contact information</h3>
-        <dl className="space-y-4 text-sm">
-          <div>
-            <dt className="text-muted-foreground">Email</dt>
-            <dd className="mt-0.5 break-all">
-              {client.email ? (
-                <a
-                  href={`mailto:${client.email}`}
-                  className="inline-flex items-center gap-1.5 hover:underline"
-                >
-                  <Mail className="size-4 shrink-0" /> {client.email}
-                </a>
-              ) : (
-                "—"
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Phone</dt>
-            <dd className="mt-0.5">
-              {client.phone ? (
-                <a
-                  href={`tel:${client.phone}`}
-                  className="inline-flex items-center gap-1.5 hover:underline"
-                >
-                  <Phone className="size-4 shrink-0" /> {formatClientPhone(client.phone)}
-                </a>
-              ) : (
-                "—"
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Assigned agent</dt>
-            <dd className="mt-0.5">{client.agent ?? "Not assigned"}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Property of interest</dt>
-            <dd className="mt-0.5">{client.property ?? "—"}</dd>
-          </div>
-        </dl>
-      </Panel>
-
-      <Panel>
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h3 className="font-semibold">Rental process</h3>
-          <Badge variant="secondary">{completed} of 3 completed</Badge>
-        </div>
-        <ol className="space-y-3">
-          {steps.map((step) => (
-            <li
-              key={step.key}
-              className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4"
-            >
-              <span
-                className={cn(
-                  "flex size-10 shrink-0 items-center justify-center rounded-full",
-                  step.done ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
+    <div className="space-y-5">
+      <ClientStatusPanel
+        clientId={client.id}
+        clientName={client.name || client.email || "This client"}
+      />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <Panel>
+          <h3 className="mb-4 font-semibold">Contact information</h3>
+          <dl className="space-y-4 text-sm">
+            <div>
+              <dt className="text-muted-foreground">Email</dt>
+              <dd className="mt-0.5 break-all">
+                {client.email ? (
+                  <a
+                    href={`mailto:${client.email}`}
+                    className="inline-flex items-center gap-1.5 hover:underline"
+                  >
+                    <Mail className="size-4 shrink-0" /> {client.email}
+                  </a>
+                ) : (
+                  "—"
                 )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Phone</dt>
+              <dd className="mt-0.5">
+                {client.phone ? (
+                  <a
+                    href={`tel:${client.phone}`}
+                    className="inline-flex items-center gap-1.5 hover:underline"
+                  >
+                    <Phone className="size-4 shrink-0" /> {formatClientPhone(client.phone)}
+                  </a>
+                ) : (
+                  "—"
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Assigned agent</dt>
+              <dd className="mt-0.5">{client.agent ?? "Not assigned"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Property of interest</dt>
+              <dd className="mt-0.5">{client.property ?? "—"}</dd>
+            </div>
+          </dl>
+        </Panel>
+
+        <Panel>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="font-semibold">Rental process</h3>
+            <Badge variant="secondary">{completed} of 3 completed</Badge>
+          </div>
+          <ol className="space-y-3">
+            {steps.map((step) => (
+              <li
+                key={step.key}
+                className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4"
               >
-                {step.icon}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 font-medium">
-                  {step.title}
-                  {step.done ? (
-                    <CheckCircle2 className="size-4 text-success" aria-label="Completed" />
-                  ) : (
-                    <Circle className="size-4 text-muted-foreground" aria-label="Pending" />
+                <span
+                  className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-full",
+                    step.done ? "bg-success/15 text-success" : "bg-muted text-muted-foreground",
                   )}
-                </p>
-                <p className="text-sm text-muted-foreground">{step.detail}</p>
-              </div>
-              {step.action}
-            </li>
-          ))}
-        </ol>
-      </Panel>
+                >
+                  {step.icon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-medium">
+                    {step.title}
+                    {step.done ? (
+                      <CheckCircle2 className="size-4 text-success" aria-label="Completed" />
+                    ) : (
+                      <Circle className="size-4 text-muted-foreground" aria-label="Pending" />
+                    )}
+                  </p>
+                  <p className="text-sm text-muted-foreground">{step.detail}</p>
+                </div>
+                {step.action}
+              </li>
+            ))}
+          </ol>
+        </Panel>
+      </div>
     </div>
   );
 }

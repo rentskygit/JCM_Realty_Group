@@ -155,6 +155,103 @@ export type Database = {
           },
         ]
       }
+      client_pipeline: {
+        Row: {
+          client_id: string
+          rented_property_id: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          rented_property_id?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          rented_property_id?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_pipeline_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_pipeline_rented_property_id_fkey"
+            columns: ["rented_property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_pipeline_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_status_events: {
+        Row: {
+          changed_by: string | null
+          client_id: string
+          created_at: string
+          id: string
+          property_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_by?: string | null
+          client_id: string
+          created_at?: string
+          id?: string
+          property_id?: string | null
+          status: string
+        }
+        Update: {
+          changed_by?: string | null
+          client_id?: string
+          created_at?: string
+          id?: string
+          property_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_status_events_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_status_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_status_events_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       modules: {
         Row: {
           created_at: string
@@ -993,9 +1090,22 @@ export type Database = {
         }
         Returns: string
       }
+      release_property_rental: {
+        Args: { p_actor: string; p_new_status: string; p_property_id: string }
+        Returns: Json
+      }
       set_client_adviser: {
         Args: { p_actor: string; p_agent_id: string; p_client_id: string }
         Returns: undefined
+      }
+      set_client_status: {
+        Args: {
+          p_actor: string
+          p_client_id: string
+          p_property_id: string
+          p_status: string
+        }
+        Returns: Json
       }
       set_client_property: {
         Args: { p_actor: string; p_client_id: string; p_property_id: string }

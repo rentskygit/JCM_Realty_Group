@@ -10,6 +10,7 @@ import {
   type QualData,
 } from "@/lib/forms/qualification-schema";
 import type { QualificationRecord } from "@/lib/qualification-validation";
+import { formatPhone } from "@/lib/phone";
 import { PrintableDocument, type PrintSection } from "@/components/print/PrintableDocument";
 export function qualificationDate(value: string | null, relative = false) {
   if (!value) return "—";
@@ -22,6 +23,7 @@ export function qualificationDate(value: string | null, relative = false) {
 function display(value: unknown, field: FieldDef) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) return value.join(", ");
+  if (field.type === "phone" && typeof value === "string") return formatPhone(value, "");
   if (field.type === "date" && typeof value === "string") {
     const [y, m, d] = value.split("-");
     return `${m}/${d}/${y}`;

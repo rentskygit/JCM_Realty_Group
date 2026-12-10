@@ -15,7 +15,7 @@ export const userInput = profileSchema
   .extend({
     id: z.string().uuid().optional(),
     email: z.email().max(254),
-    roles: z.array(z.string()).max(100),
+    roles: z.array(z.string()).max(1, "A user can only have one role."),
     modules: z.array(z.string()).max(100),
     password: z.string().max(128),
     confirm: z.string(),

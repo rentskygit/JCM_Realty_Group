@@ -19,6 +19,9 @@ import { assignClient, setClientProperty } from "@/lib/clients.functions";
 import {
   clientsFilters,
   defaultClientsFilters,
+  CLIENT_STATUSES,
+  CLIENT_STATUS_LABELS,
+  CLIENT_STATUS_STYLES,
   formatClientPhone,
   roleLabel,
   assignmentInput,
@@ -52,12 +55,7 @@ function Initial({ name }: { name: string | null }) {
     </span>
   );
 }
-const statusStyles = {
-  new: "border-border bg-muted text-muted-foreground",
-  qualified: "border-success/20 bg-success/10 text-success",
-  showing: "border-warning-border bg-warning text-warning-foreground",
-  application: "border-brand-blue/20 bg-brand-blue/10 text-brand-blue",
-};
+const statusStyles = CLIENT_STATUS_STYLES;
 function FilterSelect({
   id,
   label,
@@ -185,9 +183,10 @@ export function ClientsPage({
             value={draft.status}
             onChange={(v) => setDraft((d) => ({ ...d, status: v as ClientsFilters["status"] }))}
           >
-            {(["all", "new", "qualified", "showing", "application"] as const).map((v) => (
+            <SelectItem value="all">All</SelectItem>
+            {CLIENT_STATUSES.map((v) => (
               <SelectItem key={v} value={v}>
-                {v.charAt(0).toUpperCase() + v.slice(1)}
+                {CLIENT_STATUS_LABELS[v]}
               </SelectItem>
             ))}
           </FilterSelect>
@@ -281,8 +280,13 @@ export function ClientsPage({
                     <td className="whitespace-nowrap p-4">{formatClientPhone(c.phone)}</td>
                     <td className="p-4">
                       <Badge variant="outline" className={statusStyles[c.status]}>
-                        {c.status.charAt(0).toUpperCase() + c.status.slice(1)}
+                        {CLIENT_STATUS_LABELS[c.status]}
                       </Badge>
+                      {c.status === "rented" && c.rented_property && (
+                        <p className="mt-1 max-w-48 truncate text-xs text-muted-foreground">
+                          {c.rented_property.address} — {c.rented_property.unit_type}
+                        </p>
+                      )}
                     </td>
                     <td className="min-w-44 p-4">
                       {c.property ? `${c.property.address} — ${c.property.unit_type}` : "—"}

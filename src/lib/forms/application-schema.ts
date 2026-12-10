@@ -1,4 +1,5 @@
 import { isValidPhoneNumber } from "libphonenumber-js";
+import { formatPhone } from "@/lib/phone";
 
 export type AppFieldType =
   | "heading"
@@ -502,6 +503,7 @@ export function findAppField(key: string): AppFieldDef | undefined {
 // Texto para mostrar un valor guardado (detalle y PDF)
 export function displayAppValue(f: AppFieldDef, v: unknown): string {
   if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (f.type === "phone") return formatPhone(str(v), "");
   if (f.type === "single_check" || f.type === "select") {
     const hit = optionEntries(f).find(([val]) => val === str(v));
     return hit ? hit[1] : str(v);

@@ -24,7 +24,7 @@ export const propertyFormSchema = z.object({
   pet_friendly: z.boolean(), max_pets: z.number().int().min(0).max(100), allow_cats: z.boolean(), allow_small_dogs: z.boolean(),
   small_dog_max_weight: z.number().int().min(0).max(1000), allow_large_dogs: z.boolean(),
   income_to_rent_ratio: z.number().int().positive().max(100), allow_eviction_older_than_5_years: z.boolean(),
-  description: text(20000), restrictions: text(10000), internal_restrictions: text(10000), status: z.enum(["active", "inactive"]),
+  description: text(20000), restrictions: text(10000), internal_restrictions: text(10000), status: z.enum(["active", "inactive", "rented"]),
 }).superRefine((value, ctx) => {
   if (!value.slug && !propertySlug(value.address)) ctx.addIssue({ code: "custom", path: ["address"], message: "Enter an address with letters or numbers" });
 });

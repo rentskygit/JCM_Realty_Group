@@ -139,15 +139,16 @@ describe("access management forms", () => {
       }),
     );
   });
-  it("searches users by email", () => {
+  it("filters users by email and role", () => {
     mount(<UsersPage />);
-    fireEvent.change(screen.getByRole("textbox", { name: "Search users by name or email" }), {
-      target: { value: "absent" },
-    });
+    const search = screen.getByRole("textbox", { name: "Search" });
+    fireEvent.change(search, { target: { value: "absent" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     expect(screen.queryByRole("button", { name: "Edit Test Adviser" })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: "Search users by name or email" }), {
-      target: { value: "adviser@example" },
-    });
+    fireEvent.change(search, { target: { value: "adviser@example" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getByRole("button", { name: "Edit Test Adviser" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByRole("button", { name: "Edit Test Adviser" })).toBeInTheDocument();
   });
   it("prefills effective module access and submits the selected exceptions", async () => {
@@ -163,37 +164,25 @@ describe("access management forms", () => {
       }),
     );
   });
-  it("preselects role defaults when roles change and lets them be removed", async () => {
+  it("allows only one role and loads that role's permissions", async () => {
     mount(<UsersPage />);
     fireEvent.click(screen.getByRole("button", { name: "Edit Test Adviser" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Adviser" }));
-    // Showings was an extra permission chosen for this user, so it stays.
-    expect(screen.getByRole("checkbox", { name: "Showings" })).toBeChecked();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Adviser" }));
-    expect(screen.getByRole("checkbox", { name: /Clients/ })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: /Clients/ })).toBeEnabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Clients/ }));
+    expect(screen.getByRole("radio", { name: "Adviser" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Manager" }));
+    expect(screen.getByRole("radio", { name: "Manager" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Adviser" })).not.toBeChecked();
+    // Manager trae Showings por su rol; los permisos del rol anterior se quitan.
+    expect(screen.getByRole("checkbox", { name: /^Showings( from role)?$/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /Clients/ })).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Save user" }));
     await waitFor(() =>
       expect(mocks.saveUser).toHaveBeenCalledWith({
-        data: expect.objectContaining({ id, roles: ["adviser"], modules: ["showings"] }),
+        data: expect.objectContaining({ id, roles: ["manager"], modules: ["showings"] }),
       }),
     );
   });
-  it("only deletes a user after confirmation", async () => {
+  it("does not offer to delete users", () => {
     mount(<UsersPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Test Adviser" }));
-    expect(mocks.deleteUser).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Delete user" }));
-    await waitFor(() => expect(mocks.deleteUser).toHaveBeenCalledWith({ data: { id } }));
-  });
-  it("retains the deletion dialog when dependent records block deletion", async () => {
-    mocks.deleteUser.mockRejectedValue(new Error("Cannot delete: user has showings"));
-    mount(<UsersPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete Test Adviser" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete user" }));
-    await waitFor(() => expect(mocks.deleteUser).toHaveBeenCalled());
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete Test Adviser" })).not.toBeInTheDocument();
   });
 });

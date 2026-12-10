@@ -5,7 +5,7 @@ describe("Client and profile rules", () => {
   it("formats US E.164 phone numbers", () =>
     expect(formatClientPhone("+16175550123")).toBe("(617) 555-0123"));
   it("preserves international phone numbers", () =>
-    expect(formatClientPhone("+442079460123")).toBe("+442079460123"));
+    expect(formatClientPhone("+442079460123")).toBe("+44 (207) 946-0123"));
   it("shows an empty phone as a dash", () => expect(formatClientPhone(null)).toBe("—"));
   it("supports exactly the required agent roles", () =>
     expect(AGENT_ROLES).toEqual(["super_admin", "admin", "adviser", "manager"]));

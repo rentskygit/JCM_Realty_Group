@@ -1,9 +1,39 @@
 import { z } from "zod";
+import { formatPhone } from "@/lib/phone";
+// Estados del cliente, en orden del proceso de renta.
+export const CLIENT_STATUSES = [
+  "new",
+  "qualified",
+  "showing",
+  "application",
+  "approved",
+  "rejected",
+  "rented",
+] as const;
+export type ClientStatus = (typeof CLIENT_STATUSES)[number];
+export const CLIENT_STATUS_LABELS: Record<ClientStatus, string> = {
+  new: "New",
+  qualified: "Qualified",
+  showing: "Showing",
+  application: "Application",
+  approved: "Approved",
+  rejected: "Rejected",
+  rented: "Rented",
+};
+export const CLIENT_STATUS_STYLES: Record<ClientStatus, string> = {
+  new: "border-border bg-muted text-muted-foreground",
+  qualified: "border-success/20 bg-success/10 text-success",
+  showing: "border-warning-border bg-warning text-warning-foreground",
+  application: "border-brand-blue/20 bg-brand-blue/10 text-brand-blue",
+  approved: "border-success/40 bg-success/15 text-success",
+  rejected: "border-destructive/30 bg-destructive/10 text-destructive",
+  rented: "border-primary bg-primary text-primary-foreground",
+};
 export const AGENT_ROLES = ["super_admin", "admin", "adviser", "manager"];
 const filterId = z.enum(["all", "unassigned"]).or(z.uuid());
 export const clientsFilters = z.object({
   search: z.string().trim().max(100).default(""),
-  status: z.enum(["all", "new", "qualified", "showing", "application"]).default("all"),
+  status: z.enum(["all", ...CLIENT_STATUSES]).default("all"),
   agent: filterId.default("all"),
   property: filterId.default("all"),
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -25,7 +55,7 @@ export const assignmentInput = z.object({
   propertyId: z.uuid().nullable(),
 });
 export type Assignment = z.infer<typeof assignmentInput>;
-export const clientStatus = z.enum(["new", "qualified", "showing", "application"]);
+export const clientStatus = z.enum(CLIENT_STATUSES);
 export const clientRow = z.object({
   id: z.uuid(),
   name: z.string().nullable(),
@@ -45,6 +75,16 @@ export const clientRow = z.object({
     })
     .nullable(),
   agent: z.object({ id: z.uuid(), name: z.string().nullable() }).nullable(),
+  rented_property: z
+    .object({
+      id: z.uuid(),
+      address: z.string(),
+      unit_type: z.string(),
+      city: z.string().nullable(),
+    })
+    .nullable()
+    .optional()
+    .default(null),
 });
 export const clientPage = z.object({ rows: z.array(clientRow), total: z.number().int().min(0) });
 export type ClientRow = z.infer<typeof clientRow>;
@@ -57,9 +97,7 @@ export type ClientProperty = {
   state: string | null;
 };
 export function formatClientPhone(phone: string | null) {
-  if (!phone) return "—";
-  const match = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(phone);
-  return match ? `(${match[1]}) ${match[2]}-${match[3]}` : phone;
+  return formatPhone(phone);
 }
 export function roleLabel(role: string) {
   return role === "super_admin"

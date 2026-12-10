@@ -223,3 +223,105 @@ export const setClientProperty = createServerFn({ method: "POST" })
     if (result.error) throw new Error(result.error.message);
     return true;
   });
+
+// ---------- Estado del cliente (trazabilidad) ----------
+const statusValue = z.enum([
+  "new",
+  "qualified",
+  "showing",
+  "application",
+  "approved",
+  "rejected",
+  "rented",
+]);
+
+export const getClientStatus = createServerFn({ method: "POST" })
+  .middleware([requireClients()])
+  .inputValidator((v: unknown) => z.object({ id: z.uuid() }).parse(v))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [pipeline, events] = await Promise.all([
+      supabaseAdmin
+        .from("client_pipeline")
+        .select("status,rented_property_id,updated_at")
+        .eq("client_id", data.id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("client_status_events")
+        .select(
+          "id,status,created_at,property:properties(address,unit_type),actor:profiles!client_status_events_changed_by_fkey(name,email)",
+        )
+        .eq("client_id", data.id)
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
+    if (pipeline.error || events.error) {
+      const error = pipeline.error ?? events.error;
+      console.error("[client status] failed:", error?.code, error?.message);
+      throw new Error(
+        error?.code === "PGRST205" || error?.code === "42P01"
+          ? "Client statuses aren't set up yet: run docs/sql/paso-16-roles-estados.sql in Supabase."
+          : "Couldn't load the client status.",
+      );
+    }
+    let rented: { id: string; address: string; unit_type: string; city: string | null } | null =
+      null;
+    if (pipeline.data?.status === "rented" && pipeline.data.rented_property_id) {
+      const { data: prop } = await supabaseAdmin
+        .from("properties")
+        .select("id,address,unit_type,city")
+        .eq("id", pipeline.data.rented_property_id)
+        .maybeSingle();
+      rented = prop ?? null;
+    }
+    return {
+      status: statusValue.catch("new").parse(pipeline.data?.status ?? "new"),
+      updated_at: pipeline.data?.updated_at ?? null,
+      rented,
+      events: (events.data ?? []).map((e) => {
+        const property = Array.isArray(e.property) ? e.property[0] : e.property;
+        const actor = Array.isArray(e.actor) ? e.actor[0] : e.actor;
+        return {
+          id: e.id,
+          status: statusValue.catch("new").parse(e.status),
+          created_at: e.created_at,
+          property: property ? `${property.address} — ${property.unit_type}` : null,
+          by: actor ? actor.name || actor.email || "Staff" : "Automatic",
+        };
+      }),
+    };
+  });
+
+// Propiedades que se pueden asignar como rentadas (activas + la que ya tiene el cliente)
+export const listRentableProperties = createServerFn({ method: "POST" })
+  .middleware([requireClients()])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("properties")
+      .select("id,address,unit_type,city,status")
+      .in("status", ["active", "rented"])
+      .order("address");
+    if (error) throw new Error("Couldn't load properties.");
+    return data ?? [];
+  });
+
+export const setClientStatus = createServerFn({ method: "POST" })
+  .middleware([requireClients()])
+  .inputValidator((v: unknown) =>
+    z
+      .object({ clientId: z.uuid(), status: statusValue, propertyId: z.uuid().nullable() })
+      .refine((d) => d.status !== "rented" || d.propertyId, "Select the property that was rented.")
+      .parse(v),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.rpc("set_client_status", {
+      p_actor: context.userId,
+      p_client_id: data.clientId,
+      p_status: data.status,
+      p_property_id: (data.status === "rented" ? data.propertyId : null) as unknown as string,
+    });
+    if (result.error) throw new Error(result.error.message);
+    return true;
+  });
