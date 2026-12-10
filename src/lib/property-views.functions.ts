@@ -53,8 +53,10 @@ export type PropertyViewStats = {
 export const getPropertyViewStats = createServerFn({ method: "POST" })
   .middleware([requirePropertyAdmin])
   .inputValidator((v: unknown) => z.object({ propertyId: z.uuid() }).parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { companyScope, assertPropertyInScope } = await import("@/lib/company-scope.server");
+    await assertPropertyInScope(await companyScope(context.userId), data.propertyId);
     const result = await supabaseAdmin.rpc("property_view_stats", {
       p_property_id: data.propertyId,
     });

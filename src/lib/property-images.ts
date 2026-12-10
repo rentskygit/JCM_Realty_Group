@@ -33,3 +33,15 @@ export const imageChangesSchema = z.object({
   }
 });
 export type ImageChanges = z.infer<typeof imageChangesSchema>;
+// Photos live under "<company>/<property>/<file>" (older ones under "<property>/<file>").
+export function propertyMediaPath(companyId: string, propertyId: string, fileName: string) {
+  return `${companyId}/${propertyId}/${fileName}`;
+}
+export function propertyMediaPathAllowed(path: string, companyId: string, propertyId: string) {
+  if (path.includes("..") || path.startsWith("/")) return false;
+  const parts = path.split("/");
+  return (
+    (parts.length === 3 && parts[0] === companyId && parts[1] === propertyId && Boolean(parts[2])) ||
+    (parts.length === 2 && parts[0] === propertyId && Boolean(parts[1]))
+  );
+}

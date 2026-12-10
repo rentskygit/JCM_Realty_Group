@@ -77,6 +77,9 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
   const save = useServerFn(savePropertyForm);
   const applyImages = useServerFn(applyPropertyImages);
   const [savedId, setSavedId] = useState(id);
+  // Super Admin in "All companies" chooses the owner company of a new property.
+  const [companyId, setCompanyId] = useState<string | null>(data.companyId);
+  const categories = data.categories.filter((category) => !companyId || category.company_id === companyId);
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [deletedImages, setDeletedImages] = useState<string[]>([]);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
@@ -111,17 +114,18 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
     await persist(values, false);
   }, (invalid) => { toast.error("Please check the highlighted fields."); if (invalid.slug) setSlugOpen(true); });
   async function persist(values: PropertyFormValues, releaseRental: boolean) {
+    if (data.companies.length && !companyId) { toast.error("Select the company that owns this property."); return; }
     let propertyId = savedId;
     let detailsSaved = false;
     const progressToast = "property-image-progress";
     try {
       validateImageBatch([], data.images.length, deletedImages.length, pendingImages.length);
-      const saved = await save({ data: { id: propertyId, values, releaseRental } });
+      const saved = await save({ data: { id: propertyId, values, releaseRental, companyId } });
       detailsSaved = true;
       propertyId = saved.id;
       setSavedId(propertyId);
       if (pendingImages.length || deletedImages.length) {
-        const uploads = stagedUploads.current ?? await uploadPropertyImages(propertyId, pendingImages, (current, total) => {
+        const uploads = stagedUploads.current ?? await uploadPropertyImages(saved.companyId, propertyId, pendingImages, (current, total) => {
           setUploadProgress({ current, total }); toast.loading(`Uploading image ${current} of ${total}...`, { id: progressToast });
         });
         stagedUploads.current = uploads;
@@ -176,7 +180,8 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
       <fieldset disabled={isSubmitting} className="min-w-0">
       <input type="hidden" {...register("slug")} />
       <Section title="Basic Information" icon={House}>
-        <SelectField name="category_id" label="Category" required items={data.categories.filter((category) => category.is_active || category.id === data.initial?.category_id)} />
+        {data.companies.length > 0 && <div className="min-w-0 space-y-2 md:col-span-2"><Label htmlFor="company" className="flex items-center gap-2 text-sm font-medium">Company<span className="text-destructive" aria-hidden="true">*</span></Label><Select value={companyId ?? "none"} onValueChange={(value) => { setCompanyId(value === "none" ? null : value); setValue("category_id", ""); }}><SelectTrigger id="company" aria-required="true" className="bg-background"><SelectValue placeholder="Select the company that owns this property" /></SelectTrigger><SelectContent><SelectItem value="none">Select a company</SelectItem>{data.companies.map((company) => <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>)}</SelectContent></Select><p className="text-sm text-muted-foreground">You are in All companies: choose which company this property belongs to.</p></div>}
+        <SelectField name="category_id" label="Category" required items={(data.companies.length && !companyId ? [] : categories).filter((category) => category.is_active || category.id === data.initial?.category_id)} />
         <TextField name="address" label="Address" required maxLength={300} />
         <TextField name="city" label="City" maxLength={100} /><TextField name="state" label="State" maxLength={50} />
         <TextField name="zip_code" label="ZIP Code" required maxLength={5} /><TextField name="unit_type" label="Unit type" required maxLength={100} />

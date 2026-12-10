@@ -58,6 +58,9 @@ export type Assignment = z.infer<typeof assignmentInput>;
 export const clientStatus = z.enum(CLIENT_STATUSES);
 export const clientRow = z.object({
   id: z.uuid(),
+  // Company the row belongs to (a client can be in several companies; null = in none yet).
+  company_id: z.uuid().nullable().optional().default(null),
+  company_name: z.string().nullable().optional().default(null),
   name: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),

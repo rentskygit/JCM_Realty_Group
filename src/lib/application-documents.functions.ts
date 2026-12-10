@@ -28,6 +28,11 @@ async function assertAccess(context: Ctx, ownerId: string) {
   });
   if (error || data !== true)
     throw new Error("You don't have permission to access these documents.");
+  // Documents are shared only with the companies the client belongs to.
+  const { companyScope, clientInScope } = await import("@/lib/company-scope.server");
+  const scope = await companyScope(context.userId);
+  if (!(await clientInScope(scope, ownerId)))
+    throw new Error("You don't have permission to access these documents.");
 }
 
 async function admin() {

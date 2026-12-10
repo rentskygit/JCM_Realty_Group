@@ -20,6 +20,7 @@ import {
   FolderKanban,
   Briefcase,
   KeyRound,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -29,6 +30,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { isAdminPage } from "@/lib/navigation-layout";
 import { AccountMenu } from "@/components/site/AccountMenu";
 import { LanguageSwitcher } from "@/components/site/LanguageSwitcher";
+import { CompanyBanner, CompanySwitcher } from "@/components/admin/CompanySwitcher";
 
 type NavPath =
   | "/"
@@ -41,7 +43,8 @@ type NavPath =
   | "/admin/applications"
   | "/admin/showings"
   | "/admin/users"
-  | "/admin/roles";
+  | "/admin/roles"
+  | "/admin/audit-log";
 type NavItem = { title: string; to: NavPath; Icon: LucideIcon };
 type NavGroup = { key: string; title: string; Icon: LucideIcon; items: NavItem[] };
 
@@ -83,7 +86,15 @@ const groups: NavGroup[] = [
       { title: "Roles & Permissions", to: "/admin/roles", Icon: ShieldCheck },
     ],
   },
+  {
+    // Platform modules: Super Admin only.
+    key: "platform",
+    title: "Platform",
+    Icon: ShieldCheck,
+    items: [{ title: "Audit log", to: "/admin/audit-log", Icon: ScrollText }],
+  },
 ];
+const platformOnly = new Set<string>(["/admin/audit-log"]);
 
 // Rutas que se marcan activas también en sus subpáginas
 const prefixActive = new Set<string>([
@@ -113,7 +124,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   // Super Admin ve todo; los demás (incluido Admin) ven los módulos que tengan asignados.
   const superAdmin = (profile?.role ?? "").split(",").some((role) => role.trim() === "super_admin");
   const allowed = (item: NavItem) =>
-    !item.to.startsWith("/admin/") || superAdmin || modules.includes(item.to.slice(7));
+    !item.to.startsWith("/admin/") ||
+    superAdmin ||
+    (!platformOnly.has(item.to) && modules.includes(item.to.slice(7)));
   const visibleGroups = groups
     .map((g) => ({ ...g, items: g.items.filter(allowed) }))
     .filter((g) => g.items.length > 0);
@@ -282,12 +295,18 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           >
             {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </Button>
-          {adminPage && <span className="text-sm text-muted-foreground">Administration</span>}
+          {superAdmin && <CompanySwitcher />}
+          {adminPage && (
+            <span className={`text-sm text-muted-foreground ${superAdmin ? "hidden lg:inline" : ""}`}>
+              Administration
+            </span>
+          )}
           <div className="ml-auto flex items-center gap-2">
             <LanguageSwitcher />
             <AccountMenu />
           </div>
         </header>
+        {superAdmin && <CompanyBanner />}
         <main className={adminPage ? "min-w-0 p-4 sm:p-8" : "min-w-0"}>{children}</main>
       </div>
       <Sheet open={open} onOpenChange={setOpen}>

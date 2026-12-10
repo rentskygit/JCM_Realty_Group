@@ -26,6 +26,7 @@ import { Route as ApartmentsIndexRouteImport } from './routes/apartments.index'
 import { Route as ApartmentsSlugRouteImport } from './routes/apartments.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminApplicationsRouteImport } from './routes/_authenticated/admin.applications'
+import { Route as AuthenticatedAdminAuditLogRouteImport } from './routes/_authenticated/admin.audit-log'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin.categories'
 import { Route as AuthenticatedAdminClientsRouteImport } from './routes/_authenticated/admin.clients'
 import { Route as AuthenticatedAdminPropertiesRouteImport } from './routes/_authenticated/admin.properties'
@@ -149,6 +150,12 @@ const AuthenticatedAdminApplicationsRoute =
   AuthenticatedAdminApplicationsRouteImport.update({
     id: '/applications',
     path: '/applications',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminAuditLogRoute =
+  AuthenticatedAdminAuditLogRouteImport.update({
+    id: '/audit-log',
+    path: '/audit-log',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminCategoriesRoute =
@@ -388,6 +395,7 @@ export interface FileRoutesByFullPath {
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments/': typeof ApartmentsIndexRoute
   '/admin/applications': typeof AuthenticatedAdminApplicationsRouteWithChildren
+  '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/properties': typeof AuthenticatedAdminPropertiesRouteWithChildren
@@ -438,6 +446,7 @@ export interface FileRoutesByTo {
   '/showings': typeof AuthenticatedShowingsRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments': typeof ApartmentsIndexRoute
+  '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/roles': typeof AuthenticatedAdminRolesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
@@ -487,6 +496,7 @@ export interface FileRoutesById {
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments/': typeof ApartmentsIndexRoute
   '/_authenticated/admin/applications': typeof AuthenticatedAdminApplicationsRouteWithChildren
+  '/_authenticated/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
   '/_authenticated/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/_authenticated/admin/properties': typeof AuthenticatedAdminPropertiesRouteWithChildren
@@ -544,6 +554,7 @@ export interface FileRouteTypes {
     | '/apartments/$slug'
     | '/apartments/'
     | '/admin/applications'
+    | '/admin/audit-log'
     | '/admin/categories'
     | '/admin/clients'
     | '/admin/properties'
@@ -594,6 +605,7 @@ export interface FileRouteTypes {
     | '/showings'
     | '/apartments/$slug'
     | '/apartments'
+    | '/admin/audit-log'
     | '/admin/clients'
     | '/admin/roles'
     | '/admin/users'
@@ -642,6 +654,7 @@ export interface FileRouteTypes {
     | '/apartments/$slug'
     | '/apartments/'
     | '/_authenticated/admin/applications'
+    | '/_authenticated/admin/audit-log'
     | '/_authenticated/admin/categories'
     | '/_authenticated/admin/clients'
     | '/_authenticated/admin/properties'
@@ -811,6 +824,13 @@ declare module '@tanstack/react-router' {
       path: '/applications'
       fullPath: '/admin/applications'
       preLoaderRoute: typeof AuthenticatedAdminApplicationsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/audit-log': {
+      id: '/_authenticated/admin/audit-log'
+      path: '/audit-log'
+      fullPath: '/admin/audit-log'
+      preLoaderRoute: typeof AuthenticatedAdminAuditLogRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/categories': {
@@ -1212,6 +1232,7 @@ const AuthenticatedAdminShowingsRouteWithChildren =
 
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminApplicationsRoute: typeof AuthenticatedAdminApplicationsRouteWithChildren
+  AuthenticatedAdminAuditLogRoute: typeof AuthenticatedAdminAuditLogRoute
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRouteWithChildren
   AuthenticatedAdminClientsRoute: typeof AuthenticatedAdminClientsRoute
   AuthenticatedAdminPropertiesRoute: typeof AuthenticatedAdminPropertiesRouteWithChildren
@@ -1226,6 +1247,7 @@ interface AuthenticatedAdminRouteChildren {
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminApplicationsRoute:
     AuthenticatedAdminApplicationsRouteWithChildren,
+  AuthenticatedAdminAuditLogRoute: AuthenticatedAdminAuditLogRoute,
   AuthenticatedAdminCategoriesRoute:
     AuthenticatedAdminCategoriesRouteWithChildren,
   AuthenticatedAdminClientsRoute: AuthenticatedAdminClientsRoute,

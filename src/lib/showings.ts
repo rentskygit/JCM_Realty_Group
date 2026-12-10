@@ -90,6 +90,8 @@ export const clientShowingsFilters = z
 export type ClientShowingsFilters = z.infer<typeof clientShowingsFilters>;
 export const showingClientRow = z.object({
   id: z.uuid(),
+  company_id: z.uuid().nullable().optional().default(null),
+  company_name: z.string().nullable().optional().default(null),
   name: z.string().nullable(),
   email: z.string().nullable(),
   assigned_adviser_id: z.uuid().nullable(),

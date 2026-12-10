@@ -17,7 +17,7 @@ vi.mock("@/hooks/useAuth", async () => {
 beforeEach(() => {
   mocks.state = { user: { email: "admin@example.test" }, profile: { name: "Test administrator", role: "admin" }, loading: false, modules: ["properties", "categories", "clients", "clients_assign", "qualifications", "applications", "showings", "showings_all", "users", "roles"] };
   mocks.signOut.mockImplementation(async () => {
-    mocks.state = { user: null, profile: null, loading: false };
+    mocks.state = { user: null, profile: null, loading: false, modules: [] };
     mocks.listeners.forEach((listener) => listener());
   });
 });
@@ -77,7 +77,7 @@ describe("site-wide administrator navigation", () => {
   });
 
   it.each(["guest", "client"])("preserves public navigation for a %s on home and apartments", async (kind) => {
-    mocks.state = { user: kind === "guest" ? null : { email: "client@example.test" }, profile: kind === "guest" ? null : { name: "Client", role: "client" }, loading: false };
+    mocks.state = { user: kind === "guest" ? null : { email: "client@example.test" }, profile: kind === "guest" ? null : { name: "Client", role: "client" }, loading: false, modules: [] };
     const router = setup();
     for (const path of ["/", "/apartments"]) {
       await act(async () => { await router.navigate({ to: path }); });

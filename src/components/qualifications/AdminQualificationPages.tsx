@@ -41,6 +41,7 @@ import { QualificationWizard } from "./QualificationWizard";
 import { QualificationType, qualificationDate } from "./QualificationDetails";
 import { qualificationRecord } from "./QualificationPages";
 import { useAuth } from "@/hooks/useAuth";
+import { CompanyCell } from "@/components/admin/CompanySwitcher";
 export function AllQualifications({ filters }: { filters: QualificationFilters }) {
   const { data } = useSuspenseQuery(qualificationsQuery(filters));
   const navigate = useNavigate();
@@ -124,7 +125,15 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border bg-muted">
             <tr>
-              {["Applicant", "Email", "Type", "Last edited by", "Last update", "Actions"].map(
+              {[
+                ...(data.allCompanies ? ["Company"] : []),
+                "Applicant",
+                "Email",
+                "Type",
+                "Last edited by",
+                "Last update",
+                "Actions",
+              ].map(
                 (h) => (
                   <th key={h} className="whitespace-nowrap p-4 font-medium">
                     {h}
@@ -138,6 +147,11 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
               const q = qualificationRecord(row);
               return (
                 <tr key={q.id} className="border-b border-border last:border-0">
+                  {data.allCompanies && (
+                    <td className="p-4">
+                      <CompanyCell name={q.user_id ? data.companyNames[q.user_id] : null} />
+                    </td>
+                  )}
                   <td className="min-w-40 p-4">
                     <span className="block font-medium">
                       {q.applicant?.name || qualificationFullName(q.data) || "Walk-in"}
@@ -187,7 +201,7 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
             })}
             {!data.rows.length && (
               <tr>
-                <td colSpan={6} className="p-12 text-center text-muted-foreground">
+                <td colSpan={data.allCompanies ? 7 : 6} className="p-12 text-center text-muted-foreground">
                   No qualifications found.
                 </td>
               </tr>

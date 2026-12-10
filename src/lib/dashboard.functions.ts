@@ -61,6 +61,19 @@ export const getDashboardReport = createServerFn({ method: "POST" })
     const inRange = (iso: string | null) =>
       Boolean(iso) && iso!.slice(0, 10) >= from && iso!.slice(0, 10) <= to;
     const admin = await db();
+    // Staff reports only cover their own company. Super Admin: the chosen company, or all.
+    // Clients have no company: every module section is already denied to them.
+    const { companyScope, scopeClientIds } = await import("@/lib/company-scope.server");
+    const scope = keys.length ? await companyScope(context.userId) : { platform: false, companyId: null };
+    const company = scope.companyId;
+    const linkedClients = once(async () => {
+      const ids = await scopeClientIds(scope);
+      return ids ? new Set(ids) : null;
+    });
+    const ownClients = async <T,>(list: T[], id: (row: T) => string | null) => {
+      const allowedIds = await linkedClients();
+      return allowedIds ? list.filter((row) => allowedIds.has(id(row) ?? "")) : list;
+    };
 
     // Datos compartidos entre secciones (se leen una sola vez si hacen falta).
     const clients = once(async () => {
@@ -71,25 +84,38 @@ export const getDashboardReport = createServerFn({ method: "POST" })
           )
         ).map((r) => r.user_id),
       );
-      const profiles = await rows((s, e) =>
-        admin
-          .from("profiles")
-          .select("id,created_at,assigned_adviser_id,property_of_interest_id")
-          .range(s, e),
-      );
-      return profiles.filter((p) => ids.has(p.id));
+      const [profiles, links] = await Promise.all([
+        rows((s, e) => admin.from("profiles").select("id,created_at").range(s, e)),
+        rows((s, e) => {
+          let q = admin
+            .from("company_clients")
+            .select("client_id,assigned_adviser_id,property_of_interest_id")
+            .range(s, e);
+          if (company) q = q.eq("company_id", company);
+          return q;
+        }),
+      ]);
+      // Adviser and property of interest are kept per company.
+      const link = new Map(links.map((l) => [l.client_id, l]));
+      return (await ownClients(profiles.filter((p) => ids.has(p.id)), (p) => p.id)).map((p) => ({
+        ...p,
+        assigned_adviser_id: link.get(p.id)?.assigned_adviser_id ?? null,
+        property_of_interest_id: link.get(p.id)?.property_of_interest_id ?? null,
+      }));
     });
     const names = once(async () => {
       const ps = await rows((s, e) => admin.from("profiles").select("id,name,email").range(s, e));
       return new Map(ps.map((p) => [p.id, p.name || p.email || "Unknown"]));
     });
     const properties = once(() =>
-      rows((s, e) =>
-        admin
+      rows((s, e) => {
+        let q = admin
           .from("properties")
           .select("id,address,unit_type,status,views_count,category_id")
-          .range(s, e),
-      ),
+          .range(s, e);
+        if (company) q = q.eq("company_id", company);
+        return q;
+      }),
     );
     const propertyName = (p: { address: string; unit_type: string } | undefined) =>
       p ? `${p.address} · ${p.unit_type}` : "Unknown property";
@@ -97,14 +123,17 @@ export const getDashboardReport = createServerFn({ method: "POST" })
     const builders: Record<ReportKey, () => Promise<ReportSection>> = {
       properties: async () => {
         const props = await properties();
-        const views = await rows((s, e) =>
-          admin
-            .from("property_views")
-            .select("viewed_at")
-            .gte("viewed_at", fromTs)
-            .lte("viewed_at", toTs)
-            .range(s, e),
-        );
+        const own = new Set(props.map((p) => p.id));
+        const views = (
+          await rows((s, e) =>
+            admin
+              .from("property_views")
+              .select("viewed_at,property_id")
+              .gte("viewed_at", fromTs)
+              .lte("viewed_at", toTs)
+              .range(s, e),
+          )
+        ).filter((v) => own.has(v.property_id));
         const top = [...props]
           .sort((a, b) => (b.views_count ?? 0) - (a.views_count ?? 0))
           .slice(0, 8);
@@ -121,7 +150,7 @@ export const getDashboardReport = createServerFn({ method: "POST" })
               title: "Page views",
               kind: "line",
               data: bucketize(
-                views.map((v) => v.viewed_at),
+                views.flatMap((v) => (v.viewed_at ? [v.viewed_at] : [])),
                 from,
                 to,
               ),
@@ -145,7 +174,11 @@ export const getDashboardReport = createServerFn({ method: "POST" })
       categories: async () => {
         const [props, cats] = await Promise.all([
           properties(),
-          rows((s, e) => admin.from("property_categories").select("id,name").range(s, e)),
+          rows((s, e) => {
+            let q = admin.from("property_categories").select("id,name").range(s, e);
+            if (company) q = q.eq("company_id", company);
+            return q;
+          }),
         ]);
         const byId = new Map(cats.map((c) => [c.id, c.name]));
         return {
@@ -178,10 +211,16 @@ export const getDashboardReport = createServerFn({ method: "POST" })
         const [quals, apps, shows, pipeline] = await Promise.all([
           rows((s, e) => admin.from("qualifications").select("user_id").range(s, e)),
           rows((s, e) => admin.from("applications").select("user_id").range(s, e)),
-          rows((s, e) => admin.from("showings").select("user_id").range(s, e)),
-          rows((s, e) =>
-            admin.from("client_pipeline").select("client_id,status").range(s, e),
-          ).catch(() => [] as { client_id: string; status: string }[]),
+          rows((s, e) => {
+            let q = admin.from("showings").select("user_id").range(s, e);
+            if (company) q = q.eq("company_id", company);
+            return q;
+          }),
+          rows((s, e) => {
+            let q = admin.from("client_pipeline").select("client_id,status").range(s, e);
+            if (company) q = q.eq("company_id", company);
+            return q;
+          }).catch(() => [] as { client_id: string; status: string }[]),
         ]);
         const saved = new Map(pipeline.map((r) => [r.client_id, r.status]));
         const q = new Set(quals.map((r) => r.user_id));
@@ -263,8 +302,26 @@ export const getDashboardReport = createServerFn({ method: "POST" })
         };
       },
       qualifications: async () => {
-        const all = await rows((s, e) =>
-          admin.from("qualifications").select("created_at").range(s, e),
+        const all = (
+          await ownClients(
+            await rows((s, e) =>
+              admin.from("qualifications").select("created_at,user_id,company_id").range(s, e),
+            ),
+            (r) => r.user_id,
+          )
+        ).concat(
+          company
+            ? (
+                await rows((s, e) =>
+                  admin
+                    .from("qualifications")
+                    .select("created_at,user_id,company_id")
+                    .is("user_id", null)
+                    .eq("company_id", company)
+                    .range(s, e),
+                )
+              )
+            : [],
         );
         return {
           key: "qualifications",
@@ -287,8 +344,9 @@ export const getDashboardReport = createServerFn({ method: "POST" })
         };
       },
       applications: async () => {
-        const all = await rows((s, e) =>
-          admin.from("applications").select("created_at").range(s, e),
+        const all = await ownClients(
+          await rows((s, e) => admin.from("applications").select("created_at,user_id").range(s, e)),
+          (r) => r.user_id,
         );
         return {
           key: "applications",
@@ -311,9 +369,12 @@ export const getDashboardReport = createServerFn({ method: "POST" })
         };
       },
       documents_all: async () => {
-        const docs = await rows((s, e) =>
-          admin.from("application_documents").select("user_id,category,created_at").range(s, e),
-        ).catch(() => []);
+        const docs = await ownClients(
+          await rows((s, e) =>
+            admin.from("application_documents").select("user_id,category,created_at").range(s, e),
+          ).catch(() => []),
+          (r) => r.user_id,
+        );
         const perUser = new Map<string, Set<string>>();
         for (const d of docs)
           perUser.set(d.user_id, (perUser.get(d.user_id) ?? new Set()).add(d.category));
@@ -363,6 +424,7 @@ export const getDashboardReport = createServerFn({ method: "POST" })
           .select("user_id,showing_date,status,property_id")
           .gte("showing_date", from)
           .lte("showing_date", to);
+        if (company) query = query.eq("company_id", company);
         if (!allowed.has("showings_all")) {
           const mineClients = (await clients())
             .filter((c) => c.assigned_adviser_id === context.userId)
@@ -422,14 +484,16 @@ export const getDashboardReport = createServerFn({ method: "POST" })
       },
       showings_all: async () => {
         const [list, cl, n] = await Promise.all([
-          rows((s, e) =>
-            admin
+          rows((s, e) => {
+            let q = admin
               .from("showings")
               .select("user_id")
               .gte("showing_date", from)
               .lte("showing_date", to)
-              .range(s, e),
-          ),
+              .range(s, e);
+            if (company) q = q.eq("company_id", company);
+            return q;
+          }),
           clients(),
           names(),
         ]);
@@ -451,10 +515,23 @@ export const getDashboardReport = createServerFn({ method: "POST" })
         };
       },
       users: async () => {
-        const [profiles, roles] = await Promise.all([
+        const [everyone, everyRole, staff, linked] = await Promise.all([
           rows((s, e) => admin.from("profiles").select("id,created_at").range(s, e)),
           rows((s, e) => admin.from("user_roles").select("user_id,role").range(s, e)),
+          rows((s, e) => {
+            let q = admin.from("company_members").select("user_id,role").range(s, e);
+            if (company) q = q.eq("company_id", company);
+            return q;
+          }),
+          linkedClients(),
         ]);
+        // A company counts its own staff and its own clients only.
+        const staffRole = new Map(staff.map((m) => [m.user_id, m.role]));
+        const visible = (id: string) => !linked || staffRole.has(id) || linked.has(id);
+        const profiles = everyone.filter((p) => visible(p.id));
+        const roles = everyRole
+          .filter((r) => visible(r.user_id))
+          .map((r) => ({ ...r, role: staffRole.get(r.user_id) ?? r.role }));
         return {
           key: "users",
           stats: [
@@ -485,11 +562,17 @@ export const getDashboardReport = createServerFn({ method: "POST" })
         };
       },
       roles: async () => {
-        const [roleRows, roleModules, assignments] = await Promise.all([
-          rows((s, e) => admin.from("roles").select("slug,name").range(s, e)),
-          rows((s, e) => admin.from("role_modules").select("role").range(s, e)),
-          rows((s, e) => admin.from("user_roles").select("role").range(s, e)),
+        const scoped = <T extends { company_id: string }>(list: T[]) =>
+          company ? list.filter((r) => r.company_id === company) : list;
+        const [companyRoles, companyRoleModules, memberRows] = await Promise.all([
+          rows((s, e) => admin.from("company_roles").select("company_id,slug,name").range(s, e)),
+          rows((s, e) => admin.from("company_role_modules").select("company_id,role").range(s, e)),
+          rows((s, e) => admin.from("company_members").select("company_id,role").range(s, e)),
         ]);
+        const key = (r: { company_id: string }, slug: string) => `${r.company_id}:${slug}`;
+        const roleRows = scoped(companyRoles).map((r) => ({ slug: key(r, r.slug), name: r.name }));
+        const roleModules = scoped(companyRoleModules).map((r) => ({ role: key(r, r.role) }));
+        const assignments = scoped(memberRows).map((r) => ({ role: key(r, r.role) }));
         return {
           key: "roles",
           stats: [{ label: "Roles", value: roleRows.length }],
@@ -512,7 +595,7 @@ export const getDashboardReport = createServerFn({ method: "POST" })
                 .map((r) => ({
                   label: r.name,
                   value:
-                    r.slug === "super_admin"
+                    r.slug.endsWith(":admin")
                       ? REPORT_KEYS.length
                       : roleModules.filter((m) => m.role === r.slug).length,
                 }))

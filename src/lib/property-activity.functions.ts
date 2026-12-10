@@ -6,9 +6,11 @@ import { requirePropertyAdmin } from "@/lib/admin.functions";
 export const getPropertyActivity = createServerFn({ method: "POST" })
   .middleware([requirePropertyAdmin])
   .inputValidator((v: unknown) => z.object({ id: z.uuid() }).parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [property, showings, interested, rented, history] = await Promise.all([
+    const { companyScope, assertPropertyInScope } = await import("@/lib/company-scope.server");
+    const companyId = await assertPropertyInScope(await companyScope(context.userId), data.id);
+    const [property, showings, interest, rented, history] = await Promise.all([
       supabaseAdmin
         .from("properties")
         .select("id,address,unit_type,status")
@@ -21,13 +23,15 @@ export const getPropertyActivity = createServerFn({ method: "POST" })
         .order("showing_date", { ascending: false })
         .limit(200),
       supabaseAdmin
-        .from("profiles")
-        .select("id,name,email")
+        .from("company_clients")
+        .select("client_id")
+        .eq("company_id", companyId)
         .eq("property_of_interest_id", data.id)
         .limit(200),
       supabaseAdmin
         .from("client_pipeline")
         .select("client_id,updated_at")
+        .eq("company_id", companyId)
         .eq("rented_property_id", data.id)
         .eq("status", "rented")
         .maybeSingle(),
@@ -39,6 +43,7 @@ export const getPropertyActivity = createServerFn({ method: "POST" })
         .limit(50),
     ]);
     if (!property.data) throw new Error("Property not found.");
+    const interested = { data: (interest.data ?? []).map((row) => ({ id: row.client_id })) };
     if (rented.error || history.error)
       console.error("[property activity]", rented.error?.message ?? history.error?.message);
 
@@ -54,7 +59,11 @@ export const getPropertyActivity = createServerFn({ method: "POST" })
     const [people, stages] = ids.length
       ? await Promise.all([
           supabaseAdmin.from("profiles").select("id,name,email").in("id", ids),
-          supabaseAdmin.from("client_pipeline").select("client_id,status").in("client_id", ids),
+          supabaseAdmin
+            .from("client_pipeline")
+            .select("client_id,status")
+            .eq("company_id", companyId)
+            .in("client_id", ids),
         ])
       : [{ data: [] }, { data: [] }];
     const who = new Map((people.data ?? []).map((p) => [p.id, p.name || p.email || "Client"]));
@@ -104,11 +113,14 @@ export const getPropertyActivity = createServerFn({ method: "POST" })
 export const getPropertyRental = createServerFn({ method: "POST" })
   .middleware([requirePropertyAdmin])
   .inputValidator((v: unknown) => z.object({ id: z.uuid() }).parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { companyScope, assertPropertyInScope } = await import("@/lib/company-scope.server");
+    const companyId = await assertPropertyInScope(await companyScope(context.userId), data.id);
     const rental = await supabaseAdmin
       .from("client_pipeline")
       .select("client_id")
+      .eq("company_id", companyId)
       .eq("rented_property_id", data.id)
       .eq("status", "rented")
       .maybeSingle();

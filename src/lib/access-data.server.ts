@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { User } from "@supabase/supabase-js";
+import { companyNames, scopeClientIds, type CompanyScope } from "@/lib/company-scope.server";
 
 async function allRows<T>(
   read: (
@@ -15,45 +16,122 @@ async function allRows<T>(
     if (!data || data.length < 1000) return rows;
   }
 }
-export async function accessCatalog() {
-  const [roles, modules, roleModules, assignments] = await Promise.all([
-    allRows((s, e) => supabaseAdmin.from("roles").select("*").order("slug").range(s, e)),
-    allRows((s, e) =>
-      supabaseAdmin.from("modules").select("*").order("sort_order").order("key").range(s, e),
-    ),
+async function members(scope: CompanyScope) {
+  return allRows((s, e) => {
+    let query = supabaseAdmin
+      .from("company_members")
+      .select("company_id,user_id,role,is_owner,status")
+      .order("user_id")
+      .range(s, e);
+    if (scope.companyId) query = query.eq("company_id", scope.companyId);
+    return query;
+  });
+}
+// Roles and permissions belong to a company. Staff only ever get their own company's roles;
+// Super Admin gets the chosen company's, or every company's in "All companies".
+export async function accessCatalog(scope: CompanyScope) {
+  const [roles, platformRoles, modules, roleModules, assignments, names] = await Promise.all([
+    allRows((s, e) => {
+      let query = supabaseAdmin.from("company_roles").select("*").order("company_id").order("slug").range(s, e);
+      if (scope.companyId) query = query.eq("company_id", scope.companyId);
+      return query;
+    }),
     allRows((s, e) =>
       supabaseAdmin
-        .from("role_modules")
-        .select("role,module_key")
-        .order("role")
-        .order("module_key")
+        .from("roles")
+        .select("*")
+        .in("slug", scope.platform ? ["client", "super_admin"] : ["client"])
+        .order("slug")
         .range(s, e),
     ),
     allRows((s, e) =>
-      supabaseAdmin.from("user_roles").select("user_id,role").order("id").range(s, e),
+      supabaseAdmin
+        .from("modules")
+        .select("*")
+        .eq("platform_only", false)
+        .order("sort_order")
+        .order("key")
+        .range(s, e),
     ),
+    allRows((s, e) => {
+      let query = supabaseAdmin
+        .from("company_role_modules")
+        .select("company_id,role,module_key")
+        .order("company_id")
+        .order("role")
+        .order("module_key")
+        .range(s, e);
+      if (scope.companyId) query = query.eq("company_id", scope.companyId);
+      return query;
+    }),
+    members(scope),
+    companyNames(),
   ]);
   return {
-    roles: roles.map((role) => ({
-      ...role,
-      users_count: assignments.filter((row) => row.role === role.slug).length,
-    })),
+    allCompanies: scope.platform && !scope.companyId,
+    roles: [
+      ...roles.map((role) => ({
+        ...role,
+        platform: false,
+        company_name: names.get(role.company_id) ?? null,
+        users_count: assignments.filter(
+          (row) => row.company_id === role.company_id && row.role === role.slug,
+        ).length,
+      })),
+      // Client and Super Admin are platform roles: listed for reference, never editable here.
+      ...platformRoles.map((role) => ({
+        ...role,
+        platform: true,
+        company_id: null as string | null,
+        company_name: null as string | null,
+        users_count: 0,
+      })),
+    ],
     modules,
-    roleModules,
+    // A company Admin always has every company module.
+    roleModules: roles.flatMap((role) =>
+      role.slug === "admin"
+        ? modules.map((m) => ({ company_id: role.company_id, role: role.slug, module_key: m.key }))
+        : roleModules.filter((rm) => rm.company_id === role.company_id && rm.role === role.slug),
+    ),
   };
 }
-export async function accessUsers() {
-  const [catalog, profiles, assignments, overrides] = await Promise.all([
-    accessCatalog(),
+export async function accessUsers(scope: CompanyScope) {
+  const all = scope.platform && !scope.companyId;
+  const [catalog, staff, clientIds, supers, names] = await Promise.all([
+    accessCatalog(scope),
+    members(scope),
+    scopeClientIds(scope),
+    allRows((s, e) =>
+      supabaseAdmin.from("user_roles").select("user_id").eq("role", "super_admin").order("id").range(s, e),
+    ),
+    companyNames(),
+  ]);
+  const superIds = new Set(supers.map((row) => row.user_id));
+  const staffOf = new Map(staff.map((row) => [row.user_id, row]));
+  // A person who works for another company is never shown as this company's client.
+  const elsewhere = all
+    ? new Set<string>()
+    : new Set(
+        (
+          await allRows((s, e) =>
+            supabaseAdmin.from("company_members").select("user_id").order("user_id").range(s, e),
+          )
+        ).map((row) => row.user_id),
+      );
+  const visible = clientIds
+    ? new Set([
+        ...staff.map((row) => row.user_id),
+        ...clientIds.filter((id) => !elsewhere.has(id) && !superIds.has(id)),
+      ])
+    : null;
+  const [profiles, overrides] = await Promise.all([
     allRows((s, e) =>
       supabaseAdmin
         .from("profiles")
         .select("id,name,email,phone,can_view_all_showings")
         .order("id")
         .range(s, e),
-    ),
-    allRows((s, e) =>
-      supabaseAdmin.from("user_roles").select("user_id,role").order("id").range(s, e),
     ),
     allRows((s, e) =>
       supabaseAdmin
@@ -64,36 +142,46 @@ export async function accessUsers() {
         .range(s, e),
     ),
   ]);
-  // Retain accounts whose public cleanup completed but Auth deletion failed,
-  // so the administrator can retry deletion rather than lose the account row.
-  const authUsers: User[] = [];
-  for (let page = 1; ; page++) {
-    const result = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (result.error) throw new Error(result.error.message);
-    authUsers.push(...result.data.users);
-    if (result.data.users.length < 1000) break;
+  const shown = profiles.filter((p) => (visible ? visible.has(p.id) : true));
+  const missing: typeof profiles = [];
+  if (all) {
+    // Retain accounts whose profile is missing so the platform administrator can still see them.
+    const authUsers: User[] = [];
+    for (let page = 1; ; page++) {
+      const result = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (result.error) throw new Error(result.error.message);
+      authUsers.push(...result.data.users);
+      if (result.data.users.length < 1000) break;
+    }
+    for (const account of authUsers) {
+      if (profiles.some((p) => p.id === account.id)) continue;
+      missing.push({
+        id: account.id,
+        name:
+          typeof account.user_metadata["name"] === "string"
+            ? (account.user_metadata["name"] as string)
+            : null,
+        email: account.email ?? null,
+        phone:
+          typeof account.user_metadata["phone"] === "string"
+            ? (account.user_metadata["phone"] as string)
+            : null,
+        can_view_all_showings: false,
+      });
+    }
   }
-  const missing = authUsers
-    .filter((account) => !profiles.some((p) => p.id === account.id))
-    .map((account) => ({
-      id: account.id,
-      name:
-        typeof account.user_metadata["name"] === "string"
-          ? (account.user_metadata["name"] as string)
-          : null,
-      email: account.email ?? null,
-      phone:
-        typeof account.user_metadata["phone"] === "string"
-          ? (account.user_metadata["phone"] as string)
-          : null,
-      can_view_all_showings: false,
-    }));
   return {
     ...catalog,
-    users: [...profiles, ...missing].map((profile) => ({
-      ...profile,
-      roles: assignments.filter((row) => row.user_id === profile.id).map((row) => row.role),
-      overrides: overrides.filter((row) => row.user_id === profile.id),
-    })),
+    users: [...shown, ...missing].map((profile) => {
+      const membership = staffOf.get(profile.id);
+      return {
+        ...profile,
+        roles: [superIds.has(profile.id) ? "super_admin" : (membership?.role ?? "client")],
+        is_owner: membership?.is_owner ?? false,
+        company_id: membership?.company_id ?? null,
+        company_name: membership ? (names.get(membership.company_id) ?? null) : null,
+        overrides: overrides.filter((row) => row.user_id === profile.id),
+      };
+    }),
   };
 }

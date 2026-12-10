@@ -2,6 +2,8 @@ import { createServerFn, createMiddleware } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clientsFilters, assignmentInput, clientPage } from "@/lib/clients";
+import { NO_COMPANY_SELECTED } from "@/lib/company";
+import type { CompanyScope } from "@/lib/company-scope.server";
 function requireClients(assign = false) {
   return createMiddleware({ type: "function" })
     .middleware([requireSupabaseAuth])
@@ -13,7 +15,8 @@ function requireClients(assign = false) {
         });
         if (result.error || !result.data) throw new Error("Access denied");
       }
-      return next();
+      const { companyScope } = await import("@/lib/company-scope.server");
+      return next({ context: { scope: await companyScope(context.userId) } });
     });
 }
 export const listClients = createServerFn({ method: "POST" })
@@ -28,21 +31,22 @@ export const listClients = createServerFn({ method: "POST" })
       p_agent: data.agent,
       p_property: data.property,
       p_page: data.page,
+      p_company: context.scope.companyId as unknown as string,
     });
     if (result.error) throw new Error("Couldn't load clients.");
     return clientPage.parse(result.data);
   });
 export const listAgents = createServerFn({ method: "POST" })
   .middleware([requireClients()])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const { readClientAgents } = await import("@/lib/clients-options.server");
-    return readClientAgents();
+    return readClientAgents(context.scope);
   });
 export const listActiveProperties = createServerFn({ method: "POST" })
   .middleware([requireClients()])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const { readActiveClientProperties } = await import("@/lib/clients-options.server");
-    return readActiveClientProperties();
+    return readActiveClientProperties(context.scope);
   });
 export const assignClient = createServerFn({ method: "POST" })
   .middleware([requireClients(true)])
@@ -54,6 +58,7 @@ export const assignClient = createServerFn({ method: "POST" })
       p_client_id: data.clientId,
       p_agent_id: data.agentId as unknown as string,
       p_property_id: data.propertyId as unknown as string,
+      p_company: context.scope.companyId as unknown as string,
     });
     if (result.error) throw new Error(result.error.message);
     return true;
@@ -63,16 +68,34 @@ export const assignClient = createServerFn({ method: "POST" })
 export const getClientOverview = createServerFn({ method: "POST" })
   .middleware([requireClients()])
   .inputValidator((v: unknown) => z.object({ id: z.uuid() }).parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { clientCompany } = await import("@/lib/company-scope.server");
+    // Throws when the client does not belong to the caller's company.
+    const companyId = await clientCompany(context.scope, data.id);
     const profile = await supabaseAdmin
       .from("profiles")
-      .select("id,name,email,phone,created_at,assigned_adviser_id,property_of_interest_id")
+      .select("id,name,email,phone,created_at")
       .eq("id", data.id)
       .maybeSingle();
     if (profile.error) throw new Error("Couldn't load this client.");
     if (!profile.data) throw new Error("Client not found.");
-    const p = profile.data;
+    // Adviser and property of interest are kept per company.
+    const link = companyId
+      ? (
+          await supabaseAdmin
+            .from("company_clients")
+            .select("assigned_adviser_id,property_of_interest_id")
+            .eq("company_id", companyId)
+            .eq("client_id", data.id)
+            .maybeSingle()
+        ).data
+      : null;
+    const p = {
+      ...profile.data,
+      assigned_adviser_id: link?.assigned_adviser_id ?? null,
+      property_of_interest_id: link?.property_of_interest_id ?? null,
+    };
     const [qualification, application, agent, property] = await Promise.all([
       supabaseAdmin.from("qualifications").select("id").eq("user_id", p.id).limit(1).maybeSingle(),
       supabaseAdmin.from("applications").select("id").eq("user_id", p.id).limit(1).maybeSingle(),
@@ -110,20 +133,28 @@ export const getClientOverview = createServerFn({ method: "POST" })
 export const getClientProgress = createServerFn({ method: "POST" })
   .middleware([requireClients()])
   .inputValidator((v: unknown) => z.object({ id: z.uuid() }).parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { assertClientInScope } = await import("@/lib/company-scope.server");
+    await assertClientInScope(context.scope, data.id);
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(
       new Date(),
     );
+    let total = supabaseAdmin
+      .from("showings")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", data.id);
+    let next = supabaseAdmin
+      .from("showings")
+      .select("showing_date,showing_time,status")
+      .eq("user_id", data.id);
+    if (context.scope.companyId) {
+      total = total.eq("company_id", context.scope.companyId);
+      next = next.eq("company_id", context.scope.companyId);
+    }
     const [showings, upcoming] = await Promise.all([
-      supabaseAdmin
-        .from("showings")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", data.id),
-      supabaseAdmin
-        .from("showings")
-        .select("showing_date,showing_time,status")
-        .eq("user_id", data.id)
+      total,
+      next
         .gte("showing_date", today)
         .neq("status", "cancelled")
         .order("showing_date")
@@ -140,14 +171,17 @@ export const getClientProgress = createServerFn({ method: "POST" })
   });
 
 // ---------- Notas internas del staff ----------
-async function notesFor(clientId: string) {
+async function notesFor(clientId: string, scope: CompanyScope) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
+  const { assertClientInScope } = await import("@/lib/company-scope.server");
+  await assertClientInScope(scope, clientId);
+  // Notes are private to the company that wrote them.
+  let query = supabaseAdmin
     .from("client_notes")
     .select("id,body,created_at,author_id,author:profiles!client_notes_author_id_fkey(name,email)")
-    .eq("client_id", clientId)
-    .order("created_at", { ascending: false })
-    .limit(200);
+    .eq("client_id", clientId);
+  if (scope.companyId) query = query.eq("company_id", scope.companyId);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(200);
   if (error) {
     console.error("[client notes] list failed:", error.code, error.message);
     throw new Error(
@@ -171,7 +205,7 @@ async function notesFor(clientId: string) {
 export const listClientNotes = createServerFn({ method: "POST" })
   .middleware([requireClients()])
   .inputValidator((v: unknown) => z.object({ clientId: z.uuid() }).parse(v))
-  .handler(async ({ data }) => notesFor(data.clientId));
+  .handler(async ({ data, context }) => notesFor(data.clientId, context.scope));
 
 export const addClientNote = createServerFn({ method: "POST" })
   .middleware([requireClients()])
@@ -180,11 +214,18 @@ export const addClientNote = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("client_notes")
-      .insert({ client_id: data.clientId, author_id: context.userId, body: data.body });
+    const { clientCompany, auditPlatform } = await import("@/lib/company-scope.server");
+    const companyId = await clientCompany(context.scope, data.clientId);
+    if (!companyId) throw new Error(NO_COMPANY_SELECTED);
+    const { error } = await supabaseAdmin.from("client_notes").insert({
+      client_id: data.clientId,
+      author_id: context.userId,
+      body: data.body,
+      company_id: companyId,
+    });
     if (error) throw new Error("Couldn't save the note.");
-    return notesFor(data.clientId);
+    await auditPlatform(context.scope, context.userId, companyId, "client.note.add", "client", data.clientId);
+    return notesFor(data.clientId, context.scope);
   });
 
 export const deleteClientNote = createServerFn({ method: "POST" })
@@ -194,17 +235,20 @@ export const deleteClientNote = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: note } = await supabaseAdmin
       .from("client_notes")
-      .select("id,client_id,author_id")
+      .select("id,client_id,author_id,company_id")
       .eq("id", data.id)
       .maybeSingle();
-    if (!note) throw new Error("Note not found.");
+    if (!note || (context.scope.companyId && note.company_id !== context.scope.companyId))
+      throw new Error("Note not found.");
     if (note.author_id !== context.userId) {
       const { data: isAdmin } = await context.supabase.rpc("is_admin", { _uid: context.userId });
       if (isAdmin !== true)
         throw new Error("Only the author or an administrator can delete this note.");
     }
     await supabaseAdmin.from("client_notes").delete().eq("id", note.id);
-    return notesFor(note.client_id);
+    const { auditPlatform } = await import("@/lib/company-scope.server");
+    await auditPlatform(context.scope, context.userId, note.company_id, "client.note.delete", "client", note.client_id);
+    return notesFor(note.client_id, context.scope);
   });
 
 // Solo la propiedad de interés (Advisers y cualquiera con el módulo Clients).
@@ -219,6 +263,7 @@ export const setClientProperty = createServerFn({ method: "POST" })
       p_actor: context.userId,
       p_client_id: data.clientId,
       p_property_id: data.propertyId as unknown as string,
+      p_company: context.scope.companyId as unknown as string,
     });
     if (result.error) throw new Error(result.error.message);
     return true;
@@ -238,22 +283,28 @@ const statusValue = z.enum([
 export const getClientStatus = createServerFn({ method: "POST" })
   .middleware([requireClients()])
   .inputValidator((v: unknown) => z.object({ id: z.uuid() }).parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { clientCompany } = await import("@/lib/company-scope.server");
+    // The status of a client is kept per company.
+    const companyId = await clientCompany(context.scope, data.id);
+    let history = supabaseAdmin
+      .from("client_status_events")
+      .select(
+        "id,status,created_at,property:properties(address,unit_type),actor:profiles!client_status_events_changed_by_fkey(name,email)",
+      )
+      .eq("client_id", data.id);
+    if (companyId) history = history.eq("company_id", companyId);
     const [pipeline, events] = await Promise.all([
-      supabaseAdmin
-        .from("client_pipeline")
-        .select("status,rented_property_id,updated_at")
-        .eq("client_id", data.id)
-        .maybeSingle(),
-      supabaseAdmin
-        .from("client_status_events")
-        .select(
-          "id,status,created_at,property:properties(address,unit_type),actor:profiles!client_status_events_changed_by_fkey(name,email)",
-        )
-        .eq("client_id", data.id)
-        .order("created_at", { ascending: false })
-        .limit(50),
+      companyId
+        ? supabaseAdmin
+            .from("client_pipeline")
+            .select("status,rented_property_id,updated_at")
+            .eq("company_id", companyId)
+            .eq("client_id", data.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      history.order("created_at", { ascending: false }).limit(50),
     ]);
     if (pipeline.error || events.error) {
       const error = pipeline.error ?? events.error;
@@ -295,13 +346,15 @@ export const getClientStatus = createServerFn({ method: "POST" })
 // Propiedades que se pueden asignar como rentadas (activas + la que ya tiene el cliente)
 export const listRentableProperties = createServerFn({ method: "POST" })
   .middleware([requireClients()])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
+    let query = supabaseAdmin
       .from("properties")
       .select("id,address,unit_type,city,status")
       .in("status", ["active", "rented"])
       .order("address");
+    if (context.scope.companyId) query = query.eq("company_id", context.scope.companyId);
+    const { data, error } = await query;
     if (error) throw new Error("Couldn't load properties.");
     return data ?? [];
   });
@@ -321,6 +374,7 @@ export const setClientStatus = createServerFn({ method: "POST" })
       p_client_id: data.clientId,
       p_status: data.status,
       p_property_id: (data.status === "rented" ? data.propertyId : null) as unknown as string,
+      p_company: context.scope.companyId as unknown as string,
     });
     if (result.error) throw new Error(result.error.message);
     return true;

@@ -5,6 +5,8 @@ import { Plus, Search, Check, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { CompanyCell } from "@/components/admin/CompanySwitcher";
+import { useAllCompanies, useSwitchCompany } from "@/hooks/useCompany";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +25,8 @@ export function StaffShowingsPage({ filters }: { filters: ShowingClientsFilters 
   const { data } = useSuspenseQuery(showingClientsQuery(filters));
   const { data: agents } = useSuspenseQuery(showingAgentsQuery);
   const { hasModule } = useAuth();
+  const allCompanies = useAllCompanies();
+  const switchCompany = useSwitchCompany();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(filters);
   const [newShowing, setNewShowing] = useState(false);
@@ -124,6 +128,7 @@ export function StaffShowingsPage({ filters }: { filters: ShowingClientsFilters 
           <thead className="border-b border-border bg-muted">
             <tr>
               {[
+                ...(allCompanies ? ["Company"] : []),
                 "Client",
                 "Showings",
                 "Last scheduled",
@@ -140,7 +145,12 @@ export function StaffShowingsPage({ filters }: { filters: ShowingClientsFilters 
           </thead>
           <tbody>
             {data.rows.map((c) => (
-              <tr key={c.id} className="border-b border-border last:border-0">
+              <tr key={`${c.id}-${c.company_id ?? "none"}`} className="border-b border-border last:border-0">
+                {allCompanies && (
+                  <td className="p-4">
+                    <CompanyCell name={c.company_name} />
+                  </td>
+                )}
                 <td className="min-w-52 p-4">
                   <div className="flex items-center gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-semibold">
@@ -186,6 +196,9 @@ export function StaffShowingsPage({ filters }: { filters: ShowingClientsFilters 
                       to="/admin/showings/$userId"
                       params={{ userId: c.id }}
                       search={clientShowingsFilters.parse({})}
+                      onClick={() => {
+                        if (allCompanies && c.company_id) void switchCompany(c.company_id);
+                      }}
                     >
                       View showings
                     </Link>
@@ -195,7 +208,7 @@ export function StaffShowingsPage({ filters }: { filters: ShowingClientsFilters 
             ))}
             {!data.rows.length && (
               <tr>
-                <td colSpan={7} className="p-12 text-center text-muted-foreground">
+                <td colSpan={allCompanies ? 8 : 7} className="p-12 text-center text-muted-foreground">
                   No clients match the current filters.
                 </td>
               </tr>

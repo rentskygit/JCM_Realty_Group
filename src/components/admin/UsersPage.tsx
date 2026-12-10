@@ -36,6 +36,8 @@ import { saveAccessUser } from "@/lib/access.functions";
 import { effectiveModules } from "@/lib/module-access";
 import { userInput, type UserInput } from "@/lib/access-validation";
 import { useAuth } from "@/hooks/useAuth";
+import { CompanyCell } from "@/components/admin/CompanySwitcher";
+import { useSwitchCompany } from "@/hooks/useCompany";
 import { formatPhone } from "@/lib/phone";
 
 type UserFilters = {
@@ -61,6 +63,7 @@ export function UsersPage() {
   const { data } = useSuspenseQuery(accessUsersQuery);
   const { user: actor, isAdmin, isSuperAdmin, refreshProfile } = useAuth();
   const qc = useQueryClient();
+  const switchCompany = useSwitchCompany();
   const save = useServerFn(saveAccessUser);
   const [draft, setDraft] = useState<UserFilters>(NO_FILTERS);
   const [applied, setApplied] = useState<UserFilters>(NO_FILTERS);
@@ -71,15 +74,17 @@ export function UsersPage() {
   const [error, setError] = useState("");
   const activeKeys = data.modules.filter((m) => m.is_active).map((m) => m.key);
   const existing = data.users.find((u) => u.id === form?.id);
-  function fromRoles(roles: string[], legacy = false) {
+  // Roles belong to a company: in "All companies" each user is matched with their own company's.
+  function fromRoles(roles: string[], legacy = false, companyId: string | null = null) {
     if (roles.includes("super_admin")) return activeKeys;
+    const sameCompany = (id: string | null) => !data.allCompanies || id === companyId;
     const activeRoles = roles.filter((slug) =>
-      data.roles.some((role) => role.slug === slug && role.is_active),
+      data.roles.some((role) => role.slug === slug && role.is_active && sameCompany(role.company_id)),
     );
     return [
       ...new Set([
         ...data.roleModules
-          .filter((rm) => activeRoles.includes(rm.role))
+          .filter((rm) => activeRoles.includes(rm.role) && sameCompany(rm.company_id))
           .map((rm) => rm.module_key),
         ...(legacy ? ["showings_all"] : []),
       ]),
@@ -103,7 +108,7 @@ export function UsersPage() {
       const access = u.roles.includes("super_admin")
         ? activeKeys
         : effectiveModules(
-            fromRoles(u.roles, Boolean(u.can_view_all_showings)),
+            fromRoles(u.roles, Boolean(u.can_view_all_showings), u.company_id),
             u.overrides,
             activeKeys,
           );
@@ -259,7 +264,14 @@ export function UsersPage() {
         <Table className="min-w-[680px]">
           <TableHeader>
             <TableRow>
-              {["User", "Email", "Phone", "Role", "Actions"].map((label) => (
+              {[
+                ...(data.allCompanies ? ["Company"] : []),
+                "User",
+                "Email",
+                "Phone",
+                "Role",
+                "Actions",
+              ].map((label) => (
                 <TableHead key={label}>{label}</TableHead>
               ))}
             </TableRow>
@@ -267,6 +279,11 @@ export function UsersPage() {
           <TableBody>
             {filtered.slice((currentPage - 1) * 20, currentPage * 20).map((user) => (
               <TableRow key={user.id}>
+                {data.allCompanies && (
+                  <TableCell>
+                    <CompanyCell name={user.company_name} />
+                  </TableCell>
+                )}
                 <TableCell>
                   <div className="flex items-center gap-3">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-semibold">
@@ -284,7 +301,9 @@ export function UsersPage() {
                         key={role}
                         className={`rounded-md px-2 py-1 text-xs ${role === "super_admin" ? "bg-copper/15 text-copper" : "bg-muted"}`}
                       >
-                        {data.roles.find((r) => r.slug === role)?.name ?? role}
+                        {data.roles.find(
+                          (r) => r.slug === role && (r.platform || r.company_id === user.company_id),
+                        )?.name ?? role}
                       </span>
                     ))}
                   </div>
@@ -297,6 +316,12 @@ export function UsersPage() {
                       title="Edit user"
                       aria-label={`Edit ${user.name || user.email}`}
                       onClick={() => {
+                        // In "All companies", staff are edited inside their own company.
+                        if (data.allCompanies && user.company_id) {
+                          toast.info(`Now viewing ${user.company_name ?? "the company"}. Open the user again to edit.`);
+                          void switchCompany(user.company_id);
+                          return;
+                        }
                         setError("");
                         setInitialRoles(user.roles);
                         const role = primaryRole(user.roles);
@@ -324,7 +349,7 @@ export function UsersPage() {
             ))}
             {!filtered.length && (
               <TableRow>
-                <TableCell colSpan={5} className="py-12 text-center text-muted-foreground">
+                <TableCell colSpan={data.allCompanies ? 6 : 5} className="py-12 text-center text-muted-foreground">
                   No users found.
                 </TableCell>
               </TableRow>
@@ -455,13 +480,16 @@ export function UsersPage() {
                 >
                   {data.roles
                     .filter((r) => r.is_active || form.roles.includes(r.slug))
+                    // Staff roles need a company: in "All companies" only platform roles are offered.
+                    .filter((r) => !data.allCompanies || r.platform)
                     .map((role) => {
                       const selfLocked =
                         form.id === actor?.id &&
                         initialRoles.some((r) => ["admin", "super_admin"].includes(r));
                       const disabled =
                         !role.is_active ||
-                        (role.slug === "super_admin" && !isSuperAdmin) ||
+                        // Super Admin is only assigned directly in the database.
+                        (role.slug === "super_admin" && !form.roles.includes("super_admin")) ||
                         (role.slug === "admin" && !isAdmin) ||
                         (selfLocked && !form.roles.includes(role.slug));
                       return (

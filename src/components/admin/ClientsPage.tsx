@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { CompanyCell } from "@/components/admin/CompanySwitcher";
+import { useAllCompanies, useSwitchCompany } from "@/hooks/useCompany";
 import { clientsQuery, agentsQuery, clientPropertiesQuery } from "@/lib/clients-query";
 import { assignClient, setClientProperty } from "@/lib/clients.functions";
 import {
@@ -100,6 +102,8 @@ export function ClientsPage({
   const { data: agents } = useSuspenseQuery(agentsQuery);
   const { data: properties } = useSuspenseQuery(clientPropertiesQuery);
   const { hasModule } = useAuth();
+  const allCompanies = useAllCompanies();
+  const switchCompany = useSwitchCompany();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const assign = useServerFn(assignClient);
@@ -253,6 +257,7 @@ export function ClientsPage({
               <thead className="border-b border-border bg-muted">
                 <tr>
                   {[
+                    ...(allCompanies ? ["Company"] : []),
                     "Client",
                     "Email",
                     "Phone",
@@ -269,7 +274,12 @@ export function ClientsPage({
               </thead>
               <tbody>
                 {data.rows.map((c) => (
-                  <tr key={c.id} className="border-b border-border last:border-0">
+                  <tr key={`${c.id}-${c.company_id ?? "none"}`} className="border-b border-border last:border-0">
+                    {allCompanies && (
+                      <td className="p-4">
+                        <CompanyCell name={c.company_name} />
+                      </td>
+                    )}
                     <td className="p-4">
                       <div className="flex min-w-40 items-center gap-3">
                         <Initial name={c.name} />
@@ -308,12 +318,14 @@ export function ClientsPage({
                           variant="outline"
                           title="View client"
                           aria-label={`View ${c.name || "client"}`}
-                          onClick={() =>
+                          onClick={async () => {
+                            // In "All companies", a client is opened inside their company.
+                            if (allCompanies && c.company_id) await switchCompany(c.company_id);
                             void navigate({
                               to: "/admin/clients",
                               search: { ...filters, view: c.id },
-                            })
-                          }
+                            });
+                          }}
                         >
                           <Eye />
                         </Button>
@@ -358,7 +370,7 @@ export function ClientsPage({
                 ))}
                 {!data.rows.length && (
                   <tr>
-                    <td colSpan={7} className="p-12 text-center text-muted-foreground">
+                    <td colSpan={allCompanies ? 8 : 7} className="p-12 text-center text-muted-foreground">
                       No clients match the current filters.
                     </td>
                   </tr>

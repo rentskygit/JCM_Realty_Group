@@ -18,3 +18,11 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// The company selector talks to the server; component tests run as regular company staff.
+vi.mock("@/hooks/useCompany", () => ({
+  useSelectedCompany: () => null,
+  useAllCompanies: () => false,
+  useCompanyContext: () => ({ data: undefined }),
+  useSwitchCompany: () => async () => {},
+}));

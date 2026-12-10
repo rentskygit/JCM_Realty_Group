@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { roleInput, userInput, type RoleInput, type UserInput } from "@/lib/access-validation";
 import { roleSlug } from "@/lib/module-access";
+import { NO_COMPANY_SELECTED } from "@/lib/company";
 
 function moduleMiddleware(key: string) {
   return createMiddleware({ type: "function" })
@@ -13,7 +14,8 @@ function moduleMiddleware(key: string) {
         _module: key,
       });
       if (error || !data) throw Object.assign(new Error("Access denied"), { statusCode: 403 });
-      return next();
+      const { companyScope } = await import("@/lib/company-scope.server");
+      return next({ context: { scope: await companyScope(context.userId) } });
     });
 }
 export const requireModule = createServerFn({ method: "POST" })
@@ -42,41 +44,46 @@ export const getMyAdminAccess = createServerFn({ method: "POST" })
   });
 export const listAccessRoles = createServerFn({ method: "POST" })
   .middleware([moduleMiddleware("roles")])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const { accessCatalog } = await import("@/lib/access-data.server");
-    return accessCatalog();
+    return accessCatalog(context.scope);
   });
 export const listAccessUsers = createServerFn({ method: "POST" })
   .middleware([moduleMiddleware("users")])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const { accessUsers } = await import("@/lib/access-data.server");
-    return accessUsers();
+    return accessUsers(context.scope);
   });
 export const saveAccessRole = createServerFn({ method: "POST" })
   .middleware([moduleMiddleware("roles")])
   .inputValidator((input: RoleInput) => roleInput.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const roles = await context.supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId);
-    if (roles.error) throw new Error("Couldn't verify access");
+    // Roles belong to one company: Super Admin picks it in the selector first.
+    const companyId = context.scope.companyId;
+    if (!companyId) throw new Error(NO_COMPANY_SELECTED);
+    const admin = await context.supabase.rpc("is_admin", { _uid: context.userId });
+    if (admin.error) throw new Error("Couldn't verify access");
     if (
-      !(roles.data ?? []).some((r) => ["admin", "super_admin"].includes(r.role)) &&
+      admin.data !== true &&
       data.active &&
       data.modules.some((key) => ["users", "roles", "properties", "categories"].includes(key))
     ) {
       const previous = await supabaseAdmin
-        .from("roles")
+        .from("company_roles")
         .select("is_active")
+        .eq("company_id", companyId)
         .eq("slug", data.slug)
         .maybeSingle();
       if (previous.error) throw new Error(previous.error.message);
       if (!previous.data?.is_active)
         throw new Error("Only administrators can activate Users or Roles access");
     }
-    const payload = { ...data, slug: data.create ? roleSlug(data.name) : data.slug };
+    const payload = {
+      ...data,
+      slug: data.create ? roleSlug(data.name) : data.slug,
+      company: companyId,
+    };
     const result = await supabaseAdmin.rpc("manage_access", {
       p_actor: context.userId,
       p_action: "save_role",
@@ -95,7 +102,7 @@ export const deleteAccessRole = createServerFn({ method: "POST" })
     const result = await supabaseAdmin.rpc("manage_access", {
       p_actor: context.userId,
       p_action: "delete_role",
-      p_data: data,
+      p_data: { ...data, company: context.scope.companyId },
     });
     if (result.error) throw new Error(result.error.message);
     return result.data;
@@ -109,16 +116,15 @@ export const saveAccessUser = createServerFn({ method: "POST" })
     const creating = !id;
     if (!id) {
       // Validate privilege changes before even creating an Auth account.
-      const { data: actorRoles, error: actorError } = await context.supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", context.userId);
-      if (actorError) throw new Error("Couldn't verify access");
-      const roles = (actorRoles ?? []).map((row) => row.role);
-      if (data.roles.includes("super_admin") && !roles.includes("super_admin"))
-        throw new Error("Only a Super Admin can assign Super Admin");
-      if (data.roles.includes("admin") && !roles.some((r) => r === "admin" || r === "super_admin"))
+      // Super Admin is a platform role and is never assigned from the interface.
+      if (data.roles.includes("super_admin"))
+        throw new Error("Super Admin can only be assigned directly in the database");
+      const admin = await context.supabase.rpc("is_admin", { _uid: context.userId });
+      if (admin.error) throw new Error("Couldn't verify access");
+      if (data.roles.includes("admin") && admin.data !== true)
         throw new Error("Only administrators can assign Admin");
+      const staffRole = data.roles.some((role) => role !== "client");
+      if (staffRole && !context.scope.companyId) throw new Error(NO_COMPANY_SELECTED);
       const created = await supabaseAdmin.auth.admin.createUser({
         email: data.email,
         password: data.password,
@@ -136,6 +142,9 @@ export const saveAccessUser = createServerFn({ method: "POST" })
       phone: data.phone,
       roles: data.roles,
       modules: data.modules,
+      // The company is the caller's own (or Super Admin's selection), never a browser value.
+      company: context.scope.companyId,
+      created: creating,
     };
     const validation = await supabaseAdmin.rpc("manage_access", {
       p_actor: context.userId,

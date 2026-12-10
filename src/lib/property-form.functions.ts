@@ -16,8 +16,22 @@ export const getPropertyForm = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid().nullable() }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    const { companyScope, assertPropertyInScope } = await import("@/lib/company-scope.server");
+    const scope = await companyScope(context.userId);
+    // Editing: the property's company. Creating: the caller's company (Super Admin in
+    // "All companies" picks one in the form).
+    const companyId = data.id ? await assertPropertyInScope(scope, data.id) : scope.companyId;
+    let categoryQuery = context.supabase
+      .from("property_categories")
+      .select("id,name,is_active,company_id")
+      .order("sort_order");
+    if (companyId) categoryQuery = categoryQuery.eq("company_id", companyId);
+    const companies =
+      !companyId && scope.platform
+        ? ((await context.supabase.from("companies").select("id,name").order("name")).data ?? [])
+        : [];
     const [categories, options] = await Promise.all([
-      context.supabase.from("property_categories").select("id,name,is_active").order("sort_order"),
+      categoryQuery,
       context.supabase
         .from("property_options")
         .select("id,name,group_name,is_active")
@@ -89,24 +103,43 @@ export const getPropertyForm = createServerFn({ method: "POST" })
         status: p.status === "inactive" || p.status === "rented" ? p.status : "active",
       };
     }
-    return { initial, images, categories: categories.data, options: options.data };
+    return { initial, images, categories: categories.data, options: options.data, companyId, companies };
   });
 
 export const savePropertyForm = createServerFn({ method: "POST" })
   .middleware([requirePropertyAdmin])
   .inputValidator(
-    (input: { id: string | null; values: PropertyFormValues; releaseRental?: boolean }) =>
+    (input: {
+      id: string | null;
+      values: PropertyFormValues;
+      releaseRental?: boolean;
+      companyId?: string | null;
+    }) =>
       z
         .object({
           id: z.string().uuid().nullable(),
           values: propertyFormSchema,
           releaseRental: z.boolean().optional(),
+          companyId: z.string().uuid().nullable().optional(),
         })
         .parse(input),
   )
   .handler(async ({ data, context }) => {
+    const { companyScope, assertPropertyInScope, auditPlatform } = await import(
+      "@/lib/company-scope.server"
+    );
+    const scope = await companyScope(context.userId);
+    // The company never comes from the browser for staff: it is their own. Only Super Admin
+    // in "All companies" chooses it, and an existing property keeps its company.
+    let companyId: string;
+    if (data.id) companyId = await assertPropertyInScope(scope, data.id);
+    else {
+      const chosen = scope.companyId ?? (scope.platform ? (data.companyId ?? null) : null);
+      if (!chosen) throw new Error("Select the company that owns this property.");
+      companyId = chosen;
+    }
     const [categories, options] = await Promise.all([
-      context.supabase.from("property_categories").select("id"),
+      context.supabase.from("property_categories").select("id").eq("company_id", companyId),
       context.supabase.from("property_options").select("id,name,group_name,is_active"),
     ]);
     if (categories.error || options.error)
@@ -116,7 +149,7 @@ export const savePropertyForm = createServerFn({ method: "POST" })
     // Restricted RPC keeps the property and both relation sets in one transaction.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const args = {
-      p_payload: prepared.payload,
+      p_payload: { ...prepared.payload, company_id: companyId },
       p_amenities: prepared.amenities,
       p_utilities: prepared.utilities,
     };
@@ -135,6 +168,7 @@ export const savePropertyForm = createServerFn({ method: "POST" })
       const rental = await supabaseAdmin
         .from("client_pipeline")
         .select("client_id")
+        .eq("company_id", companyId)
         .eq("rented_property_id", data.id)
         .eq("status", "rented")
         .maybeSingle();
@@ -175,5 +209,14 @@ export const savePropertyForm = createServerFn({ method: "POST" })
         /* El mapa es opcional: nunca bloquea el guardado. */
       }
     }
-    return { id: result.data };
+    await auditPlatform(
+      scope,
+      context.userId,
+      companyId,
+      data.id ? "property.update" : "property.create",
+      "property",
+      typeof result.data === "string" ? result.data : data.id,
+      { address: v.address, status: v.status },
+    );
+    return { id: result.data, companyId };
   });

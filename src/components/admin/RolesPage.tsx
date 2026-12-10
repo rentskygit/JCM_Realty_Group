@@ -37,6 +37,7 @@ import { saveAccessRole, deleteAccessRole } from "@/lib/access.functions";
 import { roleSlug } from "@/lib/module-access";
 import { roleInput, type RoleInput } from "@/lib/access-validation";
 import { useAuth } from "@/hooks/useAuth";
+import { CompanyCell } from "@/components/admin/CompanySwitcher";
 
 export function RolesPage() {
   const { data } = useSuspenseQuery(accessRolesQuery);
@@ -80,6 +81,8 @@ export function RolesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl">Roles & Permissions</h1>
         <Button
+          disabled={data.allCompanies}
+          title={data.allCompanies ? "Select a company in the top selector to manage its roles" : undefined}
           onClick={() => {
             setError("");
             setForm({
@@ -96,20 +99,38 @@ export function RolesPage() {
           New role
         </Button>
       </div>
+      {data.allCompanies && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          You are viewing the roles of every company. Select a company in the top selector to create
+          or edit its roles.
+        </p>
+      )}
       <div className="mt-7 overflow-x-auto border-y border-border">
         <Table className="min-w-[760px]">
           <TableHeader>
             <TableRow>
-              {["Role", "Slug", "Description", "Users", "Modules", "Status", "Actions"].map(
-                (label) => (
-                  <TableHead key={label}>{label}</TableHead>
-                ),
-              )}
+              {[
+                ...(data.allCompanies ? ["Company"] : []),
+                "Role",
+                "Slug",
+                "Description",
+                "Users",
+                "Modules",
+                "Status",
+                "Actions",
+              ].map((label) => (
+                <TableHead key={label}>{label}</TableHead>
+              ))}
             </TableRow>
           </TableHeader>
           <TableBody>
             {data.roles.map((role) => (
-              <TableRow key={role.slug}>
+              <TableRow key={`${role.company_id ?? "platform"}-${role.slug}`}>
+                {data.allCompanies && (
+                  <TableCell>
+                    <CompanyCell name={role.platform ? "Platform" : role.company_name} />
+                  </TableCell>
+                )}
                 <TableCell className="font-medium">
                   {role.name}
                   {role.is_system && (
@@ -124,7 +145,9 @@ export function RolesPage() {
                 <TableCell>
                   {role.slug === "super_admin"
                     ? "Full access"
-                    : data.roleModules.filter((rm) => rm.role === role.slug).length}
+                    : data.roleModules.filter(
+                        (rm) => rm.role === role.slug && rm.company_id === role.company_id,
+                      ).length}
                 </TableCell>
                 <TableCell>
                   <span className={role.is_active ? "text-success" : "text-muted-foreground"}>
@@ -136,8 +159,9 @@ export function RolesPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      title="Edit role"
+                      title={role.platform ? "Platform roles cannot be edited" : "Edit role"}
                       aria-label={`Edit ${role.name}`}
+                      disabled={role.platform || data.allCompanies}
                       onClick={() => {
                         setError("");
                         setForm({
@@ -147,7 +171,9 @@ export function RolesPage() {
                           active: role.is_active,
                           create: false,
                           modules: data.roleModules
-                            .filter((rm) => rm.role === role.slug)
+                            .filter(
+                              (rm) => rm.role === role.slug && rm.company_id === role.company_id,
+                            )
                             .map((rm) => rm.module_key),
                         });
                       }}
@@ -159,7 +185,7 @@ export function RolesPage() {
                       size="icon"
                       title={role.is_system ? "System roles cannot be deleted" : "Delete role"}
                       aria-label={`Delete ${role.name}`}
-                      disabled={role.is_system}
+                      disabled={role.is_system || role.platform || data.allCompanies}
                       className="text-destructive"
                       onClick={() => setDeleting(role)}
                     >

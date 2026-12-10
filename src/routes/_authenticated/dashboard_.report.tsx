@@ -4,7 +4,7 @@ import { reportSearch } from "@/lib/dashboard";
 
 // Reporte con gráficas de los módulos elegidos en el filtro del dashboard.
 export const Route = createFileRoute("/_authenticated/dashboard_/report")({
-  validateSearch: (s) => reportSearch.parse(s),
+  validateSearch: reportSearch,
   head: () => ({
     meta: [{ title: "Report — JCM Realty Group" }, { name: "robots", content: "noindex" }],
   }),

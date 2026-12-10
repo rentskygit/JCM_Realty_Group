@@ -3,7 +3,7 @@ import { DashboardFilterPage } from "@/components/dashboard/DashboardPages";
 import { reportSearch } from "@/lib/dashboard";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  validateSearch: (s) => reportSearch.parse(s),
+  validateSearch: reportSearch,
   head: () => ({
     meta: [
       { title: "Dashboard — JCM Realty Group" },

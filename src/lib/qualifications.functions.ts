@@ -18,7 +18,8 @@ const staff = createMiddleware({ type: "function" })
       _module: "qualifications",
     });
     if (access.error || !access.data) throw new Error("Access denied");
-    return next();
+    const { companyScope } = await import("@/lib/company-scope.server");
+    return next({ context: { scope: await companyScope(context.userId) } });
   });
 const projection =
   "id,user_id,data,created_at,submitted_at,updated_at,last_edited_by,applicant:profiles!qualifications_user_id_fkey(name,email),editor:profiles!qualifications_last_edited_by_fkey(name)" as const;
@@ -50,7 +51,7 @@ export const saveMyQualification = createServerFn({ method: "POST" })
     z.object({ data: qualificationDataInput }).parse(v),
   )
   .handler(async ({ data, context }) => {
-    const payload = validatedQualification(data.data, serverToday()) as Json;
+    const payload = validatedQualification(data.data, serverToday()) as Exclude<Json, null>;
     const existing = await context.supabase
       .from("qualifications")
       .select("id")
@@ -88,13 +89,20 @@ export const saveMyQualification = createServerFn({ method: "POST" })
 export const listQualifications = createServerFn({ method: "POST" })
   .middleware([staff])
   .inputValidator((v: unknown) => qualificationFilters.parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { scopeClientIds } = await import("@/lib/company-scope.server");
     let query = supabaseAdmin
       .from("qualifications")
       .select(projection, { count: "exact" })
       .order("updated_at", { ascending: false })
       .order("id");
+    // A company only sees the qualifications of its own clients and its own walk-ins.
+    const linked = await scopeClientIds(context.scope);
+    if (linked && context.scope.companyId) {
+      const walkIns = `and(user_id.is.null,company_id.eq.${context.scope.companyId})`;
+      query = query.or(linked.length ? `user_id.in.(${linked.join(",")}),${walkIns}` : walkIns);
+    }
     const search = data.search
       .replace(/[^\p{L}\p{N}@+\s_.-]/gu, " ")
       .replace(/[_%]/g, " ")
@@ -129,24 +137,38 @@ export const listQualifications = createServerFn({ method: "POST" })
     if (data.dateTo) query = query.lte("updated_at", `${data.dateTo}T23:59:59.999Z`);
     const result = await query.range((data.page - 1) * 20, data.page * 20 - 1);
     if (result.error) throw new Error("Couldn't load qualifications.");
-    return { rows: result.data ?? [], total: result.count ?? 0 };
+    const { clientCompanyNames } = await import("@/lib/company-scope.server");
+    return {
+      rows: result.data ?? [],
+      total: result.count ?? 0,
+      allCompanies: context.scope.platform && !context.scope.companyId,
+      companyNames: await clientCompanyNames(
+        context.scope,
+        (result.data ?? []).map((row) => row.user_id),
+      ),
+    };
   });
 export const getQualification = createServerFn({ method: "POST" })
   .middleware([staff])
   .inputValidator((v: unknown) => idInput.parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const result = await supabaseAdmin
-      .from("qualifications")
-      .select(projection)
-      .eq("id", data.id)
-      .single();
-    if (result.error) throw new Error("Qualification not found.");
+    const { clientInScope } = await import("@/lib/company-scope.server");
+    const [result, owner] = await Promise.all([
+      supabaseAdmin.from("qualifications").select(projection).eq("id", data.id).single(),
+      supabaseAdmin.from("qualifications").select("user_id,company_id").eq("id", data.id).maybeSingle(),
+    ]);
+    const visible =
+      !context.scope.companyId ||
+      (owner.data?.user_id
+        ? await clientInScope(context.scope, owner.data.user_id)
+        : owner.data?.company_id === context.scope.companyId);
+    if (result.error || !owner.data || !visible) throw new Error("Qualification not found.");
     return result.data;
   });
 export const listClientUsers = createServerFn({ method: "POST" })
   .middleware([staff])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const ids: string[] = [];
     for (let offset = 0; ; offset += 1000) {
@@ -159,6 +181,13 @@ export const listClientUsers = createServerFn({ method: "POST" })
       if (roles.error) throw new Error("Couldn't load client roles.");
       ids.push(...(roles.data ?? []).map((r) => r.user_id));
       if ((roles.data ?? []).length < 1000) break;
+    }
+    // Staff only pick among the clients of their own company.
+    const { scopeClientIds } = await import("@/lib/company-scope.server");
+    const linked = await scopeClientIds(context.scope);
+    if (linked) {
+      const allowed = new Set(linked);
+      ids.splice(0, ids.length, ...ids.filter((id) => allowed.has(id)));
     }
     const clients: { id: string; name: string | null; email: string | null }[] = [];
     for (let offset = 0; offset < ids.length; offset += 200) {
@@ -174,8 +203,10 @@ export const listClientUsers = createServerFn({ method: "POST" })
 export const checkUserQualification = createServerFn({ method: "POST" })
   .middleware([staff])
   .inputValidator((v: unknown) => z.object({ userId: z.uuid() }).parse(v))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { assertClientInScope } = await import("@/lib/company-scope.server");
+    await assertClientInScope(context.scope, data.userId, "The selected user is not one of your clients.");
     const result = await supabaseAdmin
       .from("qualifications")
       .select("id")
@@ -188,16 +219,19 @@ export const createQualification = createServerFn({ method: "POST" })
   .middleware([staff])
   .inputValidator((v: unknown) => writeInput.parse(v))
   .handler(async ({ data, context }) => {
-    const payload = validatedQualification(data.data, serverToday()) as Json;
+    const payload = validatedQualification(data.data, serverToday()) as Exclude<Json, null>;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.rpc("save_staff_qualification", {
       p_actor: context.userId,
       p_id: null as unknown as string,
       p_user_id: data.userId as unknown as string,
       p_data: payload,
+      p_company: context.scope.companyId as unknown as string,
       p_confirm_overwrite: false,
     });
     if (result.error) throw new Error(result.error.message);
+    const { auditPlatform } = await import("@/lib/company-scope.server");
+    await auditPlatform(context.scope, context.userId, context.scope.companyId, "qualification.save", "qualification", result.data);
     return result.data;
   });
 export const updateQualification = createServerFn({ method: "POST" })
@@ -206,15 +240,18 @@ export const updateQualification = createServerFn({ method: "POST" })
     writeInput.extend({ id: z.uuid(), confirmOverwrite: z.boolean() }).parse(v),
   )
   .handler(async ({ data, context }) => {
-    const payload = validatedQualification(data.data, serverToday()) as Json;
+    const payload = validatedQualification(data.data, serverToday()) as Exclude<Json, null>;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.rpc("save_staff_qualification", {
       p_actor: context.userId,
       p_id: data.id,
       p_user_id: data.userId as unknown as string,
       p_data: payload,
+      p_company: context.scope.companyId as unknown as string,
       p_confirm_overwrite: data.confirmOverwrite,
     });
     if (result.error) throw new Error(result.error.message);
+    const { auditPlatform } = await import("@/lib/company-scope.server");
+    await auditPlatform(context.scope, context.userId, context.scope.companyId, "qualification.save", "qualification", result.data);
     return result.data;
   });

@@ -80,7 +80,7 @@ const showing = {
   user_id: "client",
   property_id: property.id,
   property,
-  showing_date: "2026-12-02",
+  showing_date: "2031-12-02",
   showing_time: "10:00 AM",
   status: "pending",
   created_at: "2026-11-26T12:00:00Z",
@@ -130,12 +130,12 @@ describe("Showing client actions", () => {
     mount(<ScheduleShowingButton property={property} />);
     fireEvent.click(screen.getByRole("button", { name: "Schedule a showing" }));
     await screen.findByLabelText("Date");
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-02" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2031-12-02" } });
     fireEvent.change(screen.getByLabelText("Time"), { target: { value: "10:00 AM" } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
     await waitFor(() =>
       expect(m.create).toHaveBeenCalledWith({
-        data: { propertyId: property.id, date: "2026-12-02", time: "10:00 AM" },
+        data: { propertyId: property.id, date: "2031-12-02", time: "10:00 AM" },
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -145,7 +145,7 @@ describe("Showing client actions", () => {
     mount(<ScheduleShowingButton property={property} />);
     fireEvent.click(screen.getByRole("button", { name: "Schedule a showing" }));
     await screen.findByLabelText("Date");
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-02" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2031-12-02" } });
     fireEvent.change(screen.getByLabelText("Time"), { target: { value: "10:00 AM" } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
     await waitFor(() =>
@@ -157,13 +157,13 @@ describe("Showing client actions", () => {
     mount(<MyShowingsPage page={1} />);
     fireEvent.click(await screen.findByRole("button", { name: "Reschedule" }));
     fireEvent.click(screen.getByRole("button", { name: "Date" }));
-    fireEvent.click(await screen.findByRole("button", { name: /December 3rd, 2026/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /December 3rd, 2031/ }));
     const submit = screen.getAllByRole("button", { name: "Reschedule" }).at(-1);
     if (!submit) throw new Error("Missing reschedule action");
     fireEvent.click(submit);
     await waitFor(() =>
       expect(m.reschedule).toHaveBeenCalledWith({
-        data: { id: showing.id, date: "2026-12-03", time: "10:00 AM" },
+        data: { id: showing.id, date: "2031-12-03", time: "10:00 AM" },
       }),
     );
   });

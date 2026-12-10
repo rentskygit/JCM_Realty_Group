@@ -44,7 +44,12 @@ export const getAdminPropertyNotes = createServerFn({ method: "POST" })
     const { data: allowed, error: accessError } = await context.supabase.rpc("has_module", { _uid: context.userId, _module: "properties" });
     if (accessError || allowed !== true) throw new Error("Administrator access required.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: property, error } = await supabaseAdmin.from("properties").select("id, internal_restrictions").eq("id", data.id).maybeSingle();
+    const { companyScope } = await import("@/lib/company-scope.server");
+    const scope = await companyScope(context.userId);
+    let query = supabaseAdmin.from("properties").select("id, internal_restrictions").eq("id", data.id);
+    // Internal notes are only for the staff of the company that owns the listing.
+    if (scope.companyId) query = query.eq("company_id", scope.companyId);
+    const { data: property, error } = await query.maybeSingle();
     if (error) throw new Error("Couldn't load internal notes.");
     return property;
   });

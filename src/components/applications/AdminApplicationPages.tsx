@@ -40,6 +40,7 @@ import {
 } from "@/lib/application-validation";
 import { qualificationDate } from "@/components/qualifications/QualificationDetails";
 import { useAuth } from "@/hooks/useAuth";
+import { CompanyCell } from "@/components/admin/CompanySwitcher";
 import { ApplicationForm } from "./ApplicationForm";
 import { ApplicantTypeBadge } from "./ApplicationDetails";
 
@@ -125,6 +126,7 @@ export function AllApplications({ filters }: { filters: ApplicationFilters }) {
           <thead className="border-b border-border bg-muted">
             <tr>
               {[
+                ...(data.allCompanies ? ["Company"] : []),
                 "Applicant",
                 "Email",
                 "Applying as",
@@ -143,6 +145,11 @@ export function AllApplications({ filters }: { filters: ApplicationFilters }) {
               const a = applicationRecord(row);
               return (
                 <tr key={a.id} className="border-b border-border last:border-0">
+                  {data.allCompanies && (
+                    <td className="p-4">
+                      <CompanyCell name={a.user_id ? data.companyNames[a.user_id] : null} />
+                    </td>
+                  )}
                   <td className="min-w-40 p-4 font-medium">
                     {applicationFullName(a.data) || a.applicant?.name || "—"}
                   </td>
@@ -183,7 +190,7 @@ export function AllApplications({ filters }: { filters: ApplicationFilters }) {
             })}
             {!data.rows.length && (
               <tr>
-                <td colSpan={6} className="p-12 text-center text-muted-foreground">
+                <td colSpan={data.allCompanies ? 7 : 6} className="p-12 text-center text-muted-foreground">
                   No applications found.
                 </td>
               </tr>
