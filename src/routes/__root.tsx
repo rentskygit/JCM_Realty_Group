@@ -108,7 +108,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      // Ícono del logo JCM (llaves) con fondo transparente
+      { rel: "icon", href: "/favicon.ico", sizes: "any" },
+      { rel: "icon", href: "/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
       // Traductor: abre las conexiones con Google antes de necesitarlas.
       { rel: "preconnect", href: "https://translate.google.com" },
       { rel: "preconnect", href: "https://translate.googleapis.com" },
