@@ -182,7 +182,7 @@ export type Database = {
           {
             foreignKeyName: "client_pipeline_client_id_fkey"
             columns: ["client_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -1024,6 +1024,9 @@ export type Database = {
         }
         Returns: undefined
       }
+      bump_client_status: { Args: { p_client: string }; Returns: undefined }
+      client_derived_status: { Args: { p_client: string }; Returns: string }
+      client_status_rank: { Args: { p_status: string }; Returns: number }
       create_property_form: {
         Args: { p_amenities: string[]; p_payload: Json; p_utilities: string[] }
         Returns: string
@@ -1067,6 +1070,10 @@ export type Database = {
         Returns: string
       }
       my_modules: { Args: Record<PropertyKey, never>; Returns: string[] }
+      release_property_rental: {
+        Args: { p_actor: string; p_new_status: string; p_property_id: string }
+        Returns: Json
+      }
       save_property_form: {
         Args: {
           p_amenities: string[]
@@ -1090,12 +1097,12 @@ export type Database = {
         }
         Returns: string
       }
-      release_property_rental: {
-        Args: { p_actor: string; p_new_status: string; p_property_id: string }
-        Returns: Json
-      }
       set_client_adviser: {
         Args: { p_actor: string; p_agent_id: string; p_client_id: string }
+        Returns: undefined
+      }
+      set_client_property: {
+        Args: { p_actor: string; p_client_id: string; p_property_id: string }
         Returns: undefined
       }
       set_client_status: {
@@ -1106,10 +1113,6 @@ export type Database = {
           p_status: string
         }
         Returns: Json
-      }
-      set_client_property: {
-        Args: { p_actor: string; p_client_id: string; p_property_id: string }
-        Returns: undefined
       }
     }
     Enums: {
