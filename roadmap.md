@@ -1,4 +1,12 @@
 # Roadmap
+## Multi-company platform (phases arrive one at a time; do not start a phase until the user sends it)
+- [x] Phase 1 database: companies, members, per-company roles/permissions, company clients, audit log; existing data moved to JCM Realty Group; company on properties, categories, showings, notes, history and per-company client status; company-scoped access rules and photo storage
+- [x] Phase 1 server: every staff function scoped to the caller's company (Super Admin: selected company or all); company never accepted from the browser for staff
+- [x] Phase 1 screens: Super Admin company selector, "You are viewing … as Super Admin" banner, Company column in All companies, company picker on new properties, Audit log page
+- [x] Phase 1 checks: 239 tests pass, build OK, 60 rolled-back isolation assertions pass (second company cannot read/write JCM data; Super Admin can; audit recorded; no fixtures left), public pages and guest redirects checked in the browser
+- [ ] Phase 1 signed-in walkthrough (JCM staff sees everything as before; Super Admin selector and Audit log) — blocked: this Supabase project cannot provide a signed-in test session; the user must check it after publishing
+- [ ] Phase 1 Dashboard per-company breakdown in All companies — part of Phase 6 as specified
+- [ ] Phases 2-6 — waiting for the user to send each phase
 - [x] Restrict only selected role and role-permission read rules; actual authenticated database visibility assertions and 24 regression tests pass, both findings marked fixed, other rules untouched
 - [x] Showings: requested migration, restricted new trigger function, retained original index and existing policies/functions; additive service-only staff RPCs
 - [x] Showings: qualification eligibility, reservation/rescheduling/deletion, dashboard count and client account menu

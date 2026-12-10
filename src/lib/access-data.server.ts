@@ -1,6 +1,11 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { User } from "@supabase/supabase-js";
-import { companyNames, scopeClientIds, type CompanyScope } from "@/lib/company-scope.server";
+import {
+  clientCompanyNames,
+  companyNames,
+  scopeClientIds,
+  type CompanyScope,
+} from "@/lib/company-scope.server";
 
 async function allRows<T>(
   read: (
@@ -143,6 +148,11 @@ export async function accessUsers(scope: CompanyScope) {
     ),
   ]);
   const shown = profiles.filter((p) => (visible ? visible.has(p.id) : true));
+  // "All companies": clients show the companies they belong to.
+  const clientCompanies = await clientCompanyNames(
+    scope,
+    shown.filter((p) => !staffOf.has(p.id)).map((p) => p.id),
+  );
   const missing: typeof profiles = [];
   if (all) {
     // Retain accounts whose profile is missing so the platform administrator can still see them.
@@ -179,7 +189,9 @@ export async function accessUsers(scope: CompanyScope) {
         roles: [superIds.has(profile.id) ? "super_admin" : (membership?.role ?? "client")],
         is_owner: membership?.is_owner ?? false,
         company_id: membership?.company_id ?? null,
-        company_name: membership ? (names.get(membership.company_id) ?? null) : null,
+        company_name: membership
+          ? (names.get(membership.company_id) ?? null)
+          : (clientCompanies[profile.id] ?? null),
         overrides: overrides.filter((row) => row.user_id === profile.id),
       };
     }),

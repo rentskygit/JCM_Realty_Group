@@ -32,7 +32,7 @@ use the editor.
 - Use one root AuthProvider for verified user state, profile reads, and session notifications; this avoids competing auth listeners.
 - Protected account pages live under a client-only pathless authenticated layout using getUser in beforeLoad; browser sessions cannot be read during SSR.
 - Keep TanStack Router for all navigation; the template does not support a second routing framework.
-- Treat user_roles as the permission source; legacy profile roles are compatibility data, not authorization authority.
+- user_roles holds only the platform kind of account (super_admin, client, or a mirror/"staff" marker for company staff); staff roles and permissions come from company_members, company_roles and company_role_modules, so one company's roles never affect another.
 - Role catalogs and role-permission rows are readable only for the caller's assigned roles or verified Roles/Users module access; this prevents unrelated catalog enumeration without breaking delegated management.
 - The root AuthProvider loads verified roles and module permissions; SiteLayout uses one shared AdminLayout for administrators or page-bearing module access and suppresses public headers, while property/category operations retain the administrator-only middleware.
 - Keep the administrator sidebar in the shared sticky flex layout on desktop and a hamburger drawer on mobile; this reserves content width without covering pages, and the Administration label appears only on admin URLs.
@@ -50,3 +50,11 @@ use the editor.
 - Clients list/status filtering and assignment use service-only SQL functions after caller-scoped module verification; pagination happens in SQL and assignment validates roles and references atomically.
 - Showings share date/time validation and dialogs; personal actions use caller-scoped RLS, while module-authorized staff mutations use a service-only transactional RPC that checks assignment and all-access deletion without weakening existing policies.
 - Clients and Showings reuse server-only agent/property option readers behind their own module middleware so shared dropdown data never expands either module's access.
+- Multi-company: every staff server function resolves its company with companyScope (src/lib/company-scope.server.ts) and filters service-role queries by it explicitly; RLS repeats the same rule, because service-role reads bypass RLS.
+- The company of a request never comes from the browser for staff (always their membership); only Super Admin's selector value (x-company-id header, null = all companies) is honoured, and new records for Super Admin in "All companies" need an explicit company.
+- Client status, notes, assigned adviser and property of interest are per company (client_pipeline, client_notes, company_clients); profiles.assigned_adviser_id / property_of_interest_id are legacy mirrors and must not be read.
+- A company sees only clients linked in company_clients; links are created by showings, interest, staff actions and companies flagged receives_new_clients, never by listing all client accounts.
+- Super Admin is assigned only in the database; SQL and server code reject assigning or removing it, and platform-only modules (modules.platform_only) are never grantable to company roles.
+- Writes Super Admin makes inside a company, and sensitive changes by anyone (roles, users, client approvals, rentals), are recorded in audit_log (auditPlatform in TypeScript, audit_write in SQL).
+- Property photos are stored as company/property/file; the server re-checks the path against the property's company before finalizing.
+- Database changes go through migrations only; docs/sql holds earlier hand-run scripts and is historical. Cross-company assertions live in src/test/company-isolation.sql and always roll back.
