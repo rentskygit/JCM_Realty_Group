@@ -9,6 +9,7 @@ import {
   QUALIFICATION_PAGES,
   type QualData,
 } from "@/lib/forms/qualification-schema";
+import { validFieldFilter } from "@/lib/qualification-list";
 export function localToday(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -94,6 +95,19 @@ export const qualificationFilters = z.object({
     .or(z.literal(""))
     .default(""),
   page: z.number().int().min(1).max(100000).default(1),
+  // Filtros por cualquier pregunta del formulario: { campo: valor }. Los inválidos se descartan.
+  fields: z
+    .record(z.string().max(60), z.string().max(200))
+    .catch({})
+    .default({})
+    .transform((f) =>
+      Object.fromEntries(
+        Object.entries(f)
+          .filter(([k, v]) => validFieldFilter(k, v.trim()))
+          .slice(0, 30)
+          .map(([k, v]) => [k, v.trim()]),
+      ),
+    ),
 });
 export type QualificationFilters = z.infer<typeof qualificationFilters>;
 export const defaultQualificationFilters: QualificationFilters = {
@@ -102,6 +116,7 @@ export const defaultQualificationFilters: QualificationFilters = {
   dateFrom: "",
   dateTo: "",
   page: 1,
+  fields: {},
 };
 export type QualificationRecord = {
   id: string;

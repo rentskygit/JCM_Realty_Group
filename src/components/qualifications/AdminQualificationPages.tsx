@@ -1,10 +1,9 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Eye, Pencil, ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Plus, Eye, Pencil, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -38,19 +37,116 @@ import {
   type QualificationFilters,
 } from "@/lib/qualification-validation";
 import { QualificationWizard } from "./QualificationWizard";
-import { QualificationType, qualificationDate } from "./QualificationDetails";
+import { QualificationType, qualificationDate, qualificationValue } from "./QualificationDetails";
 import { qualificationRecord } from "./QualificationPages";
 import { useAuth } from "@/hooks/useAuth";
 import { CompanyCell } from "@/components/admin/CompanySwitcher";
 import { QualificationsSyncPanel } from "./QualificationsSyncPanel";
+import { QualificationColumnsMenu, QualificationFiltersBar } from "./QualificationFiltersBar";
+import { DEFAULT_QUAL_COLUMNS, QUAL_COLUMNS, qualField } from "@/lib/qualification-list";
+// Columnas visibles guardadas en este navegador
+const COLUMNS_KEY = "jcm.qualifications.columns";
+function savedColumns() {
+  try {
+    const raw = typeof window === "undefined" ? null : window.localStorage.getItem(COLUMNS_KEY);
+    const list = raw ? (JSON.parse(raw) as unknown) : null;
+    if (Array.isArray(list)) {
+      const known = new Set(QUAL_COLUMNS.map((c) => c.key));
+      const keys = list.filter((k): k is string => typeof k === "string" && known.has(k));
+      if (keys.length) return keys;
+    }
+  } catch {
+    // almacenamiento no disponible: se usan las columnas por defecto
+  }
+  return DEFAULT_QUAL_COLUMNS;
+}
+
 export function AllQualifications({ filters }: { filters: QualificationFilters }) {
   const { data } = useSuspenseQuery(qualificationsQuery(filters));
   const navigate = useNavigate();
-  const [search, setSearch] = useState(filters.search);
-  function filter(update: Partial<QualificationFilters>) {
-    void navigate({ to: "/admin/qualifications", search: { ...filters, ...update, page: 1 } });
+  const [columns, setColumns] = useState<string[]>(savedColumns);
+  function changeColumns(next: string[]) {
+    setColumns(next);
+    try {
+      window.localStorage.setItem(COLUMNS_KEY, JSON.stringify(next));
+    } catch {
+      // sin almacenamiento: solo dura mientras la página esté abierta
+    }
   }
   const pages = Math.max(1, Math.ceil(data.total / 20));
+  const airtable = (data as { airtable?: Record<string, boolean> }).airtable ?? {};
+  const visible = QUAL_COLUMNS.filter((c) => columns.includes(c.key));
+
+  function cell(key: string, q: ReturnType<typeof qualificationRecord>): ReactNode {
+    switch (key) {
+      case "applicant":
+        return (
+          <td key={key} className="min-w-40 p-4">
+            <span className="block font-medium">
+              {q.applicant?.name || qualificationFullName(q.data) || "Walk-in"}
+            </span>
+            {!q.user_id && (
+              <Badge variant="outline" className="mt-1">
+                Walk-in
+              </Badge>
+            )}
+          </td>
+        );
+      case "email":
+        return (
+          <td key={key} className="max-w-64 break-all p-4">
+            {q.applicant?.email || String(q.data["email"] ?? "—")}
+          </td>
+        );
+      case "type":
+        return (
+          <td key={key} className="p-4">
+            <QualificationType data={q.data} />
+          </td>
+        );
+      case "editor":
+        return (
+          <td key={key} className="p-4">
+            {q.editor?.name || "—"}
+          </td>
+        );
+      case "updated":
+      case "submitted": {
+        const date = key === "updated" ? q.updated_at : (q.submitted_at ?? q.created_at);
+        return (
+          <td key={key} className="whitespace-nowrap p-4" title={qualificationDate(date)}>
+            {qualificationDate(date, true)}
+          </td>
+        );
+      }
+      case "airtable":
+        return (
+          <td key={key} className="whitespace-nowrap p-4">
+            {airtable[q.id] ? (
+              <Badge variant="outline" className="border-success/30 bg-success/10 text-success">
+                Synced
+              </Badge>
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </td>
+        );
+      default: {
+        const f = qualField(key.slice(6));
+        const v = f ? q.data[f.key] : undefined;
+        const empty = v == null || v === "" || (Array.isArray(v) && !v.length);
+        const shown = f && !empty ? qualificationValue(v, f.field) : "—";
+        return (
+          <td key={key} className="max-w-64 p-4">
+            <span className="line-clamp-2" title={shown}>
+              {shown}
+            </span>
+          </td>
+        );
+      }
+    }
+  }
+
   return (
     <div>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -63,83 +159,25 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
         </Button>
       </div>
       <QualificationsSyncPanel />
-      <div className="mb-6 grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            filter({ search });
-          }}
-        >
-          <Label htmlFor="qual-search">Search</Label>
-          <div className="relative mt-2">
-            <Input
-              id="qual-search"
-              placeholder="Name, email or phone"
-              maxLength={100}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pr-12"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              variant="ghost"
-              className="absolute right-0 top-0"
-              aria-label="Search qualifications"
-              title="Search qualifications"
-            >
-              <Search />
-            </Button>
-          </div>
-        </form>
-        <div>
-          <Label htmlFor="qual-type">Type</Label>
-          <Select
-            value={filters.type}
-            onValueChange={(v) => filter({ type: v as QualificationFilters["type"] })}
-          >
-            <SelectTrigger id="qual-type" className="mt-2">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(["all", "voucher", "standard", "walkin"] as const).map((v) => (
-                <SelectItem key={v} value={v}>
-                  {v === "walkin" ? "Walk-in" : v.charAt(0).toUpperCase() + v.slice(1)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {(["dateFrom", "dateTo"] as const).map((key) => (
-          <div key={key}>
-            <Label htmlFor={`qual-${key}`}>{key === "dateFrom" ? "From" : "To"}</Label>
-            <Input
-              id={`qual-${key}`}
-              type="date"
-              value={filters[key]}
-              className="mt-2"
-              onChange={(e) => filter({ [key]: e.target.value })}
-            />
-          </div>
-        ))}
+      <QualificationFiltersBar
+        key={JSON.stringify({ ...filters, page: 0 })}
+        filters={filters}
+        onApply={(next) => void navigate({ to: "/admin/qualifications", search: next })}
+      />
+      <div className="mb-3 flex justify-end">
+        <QualificationColumnsMenu visible={columns} onChange={changeColumns} />
       </div>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border bg-muted">
             <tr>
-              {[
-                ...(data.allCompanies ? ["Company"] : []),
-                "Applicant",
-                "Email",
-                "Type",
-                "Last edited by",
-                "Last update",
-                "Actions",
-              ].map((h) => (
-                <th key={h} className="whitespace-nowrap p-4 font-medium">
-                  {h}
+              {data.allCompanies && <th className="whitespace-nowrap p-4 font-medium">Company</th>}
+              {visible.map((c) => (
+                <th key={c.key} className="whitespace-nowrap p-4 font-medium">
+                  {c.label}
                 </th>
               ))}
+              <th className="whitespace-nowrap p-4 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -152,26 +190,7 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
                       <CompanyCell name={q.user_id ? data.companyNames[q.user_id] : null} />
                     </td>
                   )}
-                  <td className="min-w-40 p-4">
-                    <span className="block font-medium">
-                      {q.applicant?.name || qualificationFullName(q.data) || "Walk-in"}
-                    </span>
-                    {!q.user_id && (
-                      <Badge variant="outline" className="mt-1">
-                        Walk-in
-                      </Badge>
-                    )}
-                  </td>
-                  <td className="max-w-64 break-all p-4">
-                    {q.applicant?.email || String(q.data["email"] ?? "—")}
-                  </td>
-                  <td className="p-4">
-                    <QualificationType data={q.data} />
-                  </td>
-                  <td className="p-4">{q.editor?.name || "—"}</td>
-                  <td className="whitespace-nowrap p-4" title={qualificationDate(q.updated_at)}>
-                    {qualificationDate(q.updated_at, true)}
-                  </td>
+                  {visible.map((c) => cell(c.key, q))}
                   <td className="p-4">
                     <div className="flex gap-1">
                       <Button asChild size="icon" variant="ghost">
@@ -202,7 +221,7 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
             {!data.rows.length && (
               <tr>
                 <td
-                  colSpan={data.allCompanies ? 7 : 6}
+                  colSpan={visible.length + (data.allCompanies ? 2 : 1)}
                   className="p-12 text-center text-muted-foreground"
                 >
                   No qualifications found.

@@ -151,10 +151,59 @@ export const listQualifications = createServerFn({ method: "POST" })
     if (data.type === "walkin") query = query.is("user_id", null);
     if (data.dateFrom) query = query.gte("updated_at", `${data.dateFrom}T00:00:00Z`);
     if (data.dateTo) query = query.lte("updated_at", `${data.dateTo}T23:59:59.999Z`);
+    // Filtros por pregunta del formulario (texto contiene, opción, rango de fechas o de números)
+    const { qualField, splitRange } = await import("@/lib/qualification-list");
+    for (const [key, value] of Object.entries(data.fields)) {
+      const f = qualField(key);
+      if (!f) continue;
+      const column = `data->>${key}`;
+      switch (f.field.type) {
+        case "select":
+          query = query.eq(column, value);
+          break;
+        case "multiselect":
+          query = query.filter(`data->${key}`, "cs", JSON.stringify([value]));
+          break;
+        case "date": {
+          const { from, to } = splitRange(value);
+          if (from) query = query.gte(column, from);
+          if (to) query = query.lte(column, to);
+          break;
+        }
+        case "number": {
+          // data->campo (jsonb) compara como número
+          const { from, to } = splitRange(value);
+          if (from) query = query.gte(`data->${key}`, Number(from));
+          if (to) query = query.lte(`data->${key}`, Number(to));
+          break;
+        }
+        default: {
+          const text =
+            f.field.type === "phone"
+              ? value.replace(/\D/g, "")
+              : value
+                  .replace(/[^\p{L}\p{N}@+\s_.'-]/gu, " ")
+                  .replace(/[_%]/g, " ")
+                  .trim();
+          if (text) query = query.ilike(column, `%${text}%`);
+        }
+      }
+    }
     const result = await query.range((data.page - 1) * 20, data.page * 20 - 1);
     if (result.error) throw new Error("Couldn't load qualifications.");
     const { clientCompanyNames } = await import("@/lib/company-scope.server");
+    // Cuáles están vinculadas con Airtable (si la tabla aún no existe, simplemente no se marcan)
+    const ids = (result.data ?? []).map((row) => row.id);
+    const links = ids.length
+      ? await supabaseAdmin
+          .from("airtable_qualification_links")
+          .select("qualification_id")
+          .in("qualification_id", ids)
+      : { data: [] as { qualification_id: string }[] };
     return {
+      airtable: Object.fromEntries(
+        (links.data ?? []).map((l) => [l.qualification_id, true]),
+      ) as Record<string, boolean>,
       rows: result.data ?? [],
       total: result.count ?? 0,
       allCompanies: context.scope.platform && !context.scope.companyId,

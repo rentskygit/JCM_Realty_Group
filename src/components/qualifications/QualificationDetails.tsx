@@ -32,6 +32,8 @@ function display(value: unknown, field: FieldDef) {
     return `$${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return String(value);
 }
+// Valor de una respuesta listo para mostrar (listas, fechas, teléfono, dinero)
+export const qualificationValue = display;
 export function QualificationType({ data }: { data: QualData }) {
   return (
     <Badge

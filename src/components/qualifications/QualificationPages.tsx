@@ -153,7 +153,14 @@ function DetailContent({ id, staff, q }: { id: string; staff: boolean; q: Qualif
               to={staff ? "/admin/qualifications" : "/qualifications"}
               {...(staff
                 ? {
-                    search: { search: "", type: "all" as const, dateFrom: "", dateTo: "", page: 1 },
+                    search: {
+                      search: "",
+                      type: "all" as const,
+                      dateFrom: "",
+                      dateTo: "",
+                      page: 1,
+                      fields: {},
+                    },
                   }
                 : {})}
             >
