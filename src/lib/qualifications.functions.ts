@@ -9,6 +9,15 @@ import {
 } from "@/lib/qualification-validation";
 import type { Json } from "@/integrations/supabase/types";
 const idInput = z.object({ id: z.uuid() });
+// Copia a Airtable lo guardado (si Airtable falla, el guardado en la web sigue siendo válido).
+async function pushToAirtable(id: string) {
+  try {
+    const { pushQualification } = await import("@/lib/airtable-qualifications.server");
+    await pushQualification(id);
+  } catch (error) {
+    console.error("[airtable] qualification push failed:", error);
+  }
+}
 const writeInput = z.object({ userId: z.uuid().nullable(), data: qualificationDataInput });
 const staff = createMiddleware({ type: "function" })
   .middleware([requireSupabaseAuth])
@@ -67,6 +76,7 @@ export const saveMyQualification = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (saved.error) throw new Error("Couldn't save your qualification. Please try again.");
+      await pushToAirtable(saved.data.id);
       return saved.data.id;
     }
     const inserted = await context.supabase
@@ -74,7 +84,10 @@ export const saveMyQualification = createServerFn({ method: "POST" })
       .insert({ user_id: context.userId, data: payload, last_edited_by: context.userId })
       .select("id")
       .single();
-    if (!inserted.error) return inserted.data.id;
+    if (!inserted.error) {
+      await pushToAirtable(inserted.data.id);
+      return inserted.data.id;
+    }
     if (inserted.error.code === "23505") {
       const saved = await context.supabase
         .from("qualifications")
@@ -82,7 +95,10 @@ export const saveMyQualification = createServerFn({ method: "POST" })
         .eq("user_id", context.userId)
         .select("id")
         .single();
-      if (!saved.error) return saved.data.id;
+      if (!saved.error) {
+        await pushToAirtable(saved.data.id);
+        return saved.data.id;
+      }
     }
     throw new Error("Couldn't save your qualification. Please try again.");
   });
@@ -156,7 +172,11 @@ export const getQualification = createServerFn({ method: "POST" })
     const { clientInScope } = await import("@/lib/company-scope.server");
     const [result, owner] = await Promise.all([
       supabaseAdmin.from("qualifications").select(projection).eq("id", data.id).single(),
-      supabaseAdmin.from("qualifications").select("user_id,company_id").eq("id", data.id).maybeSingle(),
+      supabaseAdmin
+        .from("qualifications")
+        .select("user_id,company_id")
+        .eq("id", data.id)
+        .maybeSingle(),
     ]);
     const visible =
       !context.scope.companyId ||
@@ -206,7 +226,11 @@ export const checkUserQualification = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { assertClientInScope } = await import("@/lib/company-scope.server");
-    await assertClientInScope(context.scope, data.userId, "The selected user is not one of your clients.");
+    await assertClientInScope(
+      context.scope,
+      data.userId,
+      "The selected user is not one of your clients.",
+    );
     const result = await supabaseAdmin
       .from("qualifications")
       .select("id")
@@ -231,7 +255,15 @@ export const createQualification = createServerFn({ method: "POST" })
     });
     if (result.error) throw new Error(result.error.message);
     const { auditPlatform } = await import("@/lib/company-scope.server");
-    await auditPlatform(context.scope, context.userId, context.scope.companyId, "qualification.save", "qualification", result.data);
+    await auditPlatform(
+      context.scope,
+      context.userId,
+      context.scope.companyId,
+      "qualification.save",
+      "qualification",
+      result.data,
+    );
+    await pushToAirtable(result.data);
     return result.data;
   });
 export const updateQualification = createServerFn({ method: "POST" })
@@ -252,6 +284,26 @@ export const updateQualification = createServerFn({ method: "POST" })
     });
     if (result.error) throw new Error(result.error.message);
     const { auditPlatform } = await import("@/lib/company-scope.server");
-    await auditPlatform(context.scope, context.userId, context.scope.companyId, "qualification.save", "qualification", result.data);
+    await auditPlatform(
+      context.scope,
+      context.userId,
+      context.scope.companyId,
+      "qualification.save",
+      "qualification",
+      result.data,
+    );
+    await pushToAirtable(result.data);
     return result.data;
+  });
+
+// Sincronizar ahora con Airtable (solo JCM / Super Admin).
+export const syncQualificationsNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { companyScope, isOperatorCompany } = await import("@/lib/company-scope.server");
+    const scope = await companyScope(context.userId);
+    if (!(scope.platform || (await isOperatorCompany(scope.companyId))))
+      throw Object.assign(new Error("Only JCM can sync qualifications."), { statusCode: 403 });
+    const { runQualificationsSync } = await import("@/lib/airtable-qualifications.server");
+    return runQualificationsSync();
   });

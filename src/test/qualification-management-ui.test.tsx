@@ -48,6 +48,9 @@ vi.mock("@/lib/qualifications.functions", () => ({
   updateQualification: mocks.update,
 }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "staff" } }) }));
+vi.mock("@/components/qualifications/QualificationsSyncPanel", () => ({
+  QualificationsSyncPanel: () => null,
+}));
 vi.mock("@/components/qualifications/QualificationPages", () => ({
   qualificationRecord: (q: unknown) => q,
 }));

@@ -127,6 +127,64 @@ export type Database = {
           },
         ]
       }
+      airtable_qualification_links: {
+        Row: {
+          airtable_hash: string | null
+          created_at: string
+          qualification_id: string
+          record_id: string
+          synced_at: string
+          web_hash: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          airtable_hash?: string | null
+          created_at?: string
+          qualification_id: string
+          record_id: string
+          synced_at?: string
+          web_hash?: string | null
+        }
+        Update: {
+          airtable_hash?: string | null
+          created_at?: string
+          qualification_id?: string
+          record_id?: string
+          synced_at?: string
+          web_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "airtable_qualification_links_qualification_id_fkey"
+            columns: ["qualification_id"]
+            isOneToOne: true
+            referencedRelation: "qualifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      airtable_qualifications_state: {
+        Row: {
+          id: number
+          import_done: boolean
+          modified_since: string | null
+          running_since: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          import_done?: boolean
+          modified_since?: string | null
+          running_since?: string | null
+        }
+        Update: {
+          id?: number
+          import_done?: boolean
+          modified_since?: string | null
+          running_since?: string | null
+        }
+        Relationships: []
+      }
       airtable_sync_runs: {
         Row: {
           created_airtable: number
@@ -1776,6 +1834,8 @@ export type Database = {
     Functions: {
       airtable_leads_begin: { Args: Record<PropertyKey, never>; Returns: boolean }
       airtable_leads_end: { Args: Record<PropertyKey, never>; Returns: undefined }
+      airtable_qualifications_begin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      airtable_qualifications_end: { Args: Record<PropertyKey, never>; Returns: undefined }
       airtable_sync_begin: { Args: Record<PropertyKey, never>; Returns: boolean }
       airtable_sync_end: { Args: Record<PropertyKey, never>; Returns: undefined }
       apply_property_images: {

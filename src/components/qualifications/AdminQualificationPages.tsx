@@ -42,6 +42,7 @@ import { QualificationType, qualificationDate } from "./QualificationDetails";
 import { qualificationRecord } from "./QualificationPages";
 import { useAuth } from "@/hooks/useAuth";
 import { CompanyCell } from "@/components/admin/CompanySwitcher";
+import { QualificationsSyncPanel } from "./QualificationsSyncPanel";
 export function AllQualifications({ filters }: { filters: QualificationFilters }) {
   const { data } = useSuspenseQuery(qualificationsQuery(filters));
   const navigate = useNavigate();
@@ -61,6 +62,7 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
           </Link>
         </Button>
       </div>
+      <QualificationsSyncPanel />
       <div className="mb-6 grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]">
         <form
           onSubmit={(e) => {
@@ -133,13 +135,11 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
                 "Last edited by",
                 "Last update",
                 "Actions",
-              ].map(
-                (h) => (
-                  <th key={h} className="whitespace-nowrap p-4 font-medium">
-                    {h}
-                  </th>
-                ),
-              )}
+              ].map((h) => (
+                <th key={h} className="whitespace-nowrap p-4 font-medium">
+                  {h}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -201,7 +201,10 @@ export function AllQualifications({ filters }: { filters: QualificationFilters }
             })}
             {!data.rows.length && (
               <tr>
-                <td colSpan={data.allCompanies ? 7 : 6} className="p-12 text-center text-muted-foreground">
+                <td
+                  colSpan={data.allCompanies ? 7 : 6}
+                  className="p-12 text-center text-muted-foreground"
+                >
                   No qualifications found.
                 </td>
               </tr>
