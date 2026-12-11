@@ -44,7 +44,8 @@ type NavPath =
   | "/admin/showings"
   | "/admin/users"
   | "/admin/roles"
-  | "/admin/audit-log";
+  | "/admin/audit-log"
+  | "/admin/companies";
 type NavItem = { title: string; to: NavPath; Icon: LucideIcon };
 type NavGroup = { key: string; title: string; Icon: LucideIcon; items: NavItem[] };
 
@@ -91,10 +92,13 @@ const groups: NavGroup[] = [
     key: "platform",
     title: "Platform",
     Icon: ShieldCheck,
-    items: [{ title: "Audit log", to: "/admin/audit-log", Icon: ScrollText }],
+    items: [
+      { title: "Companies", to: "/admin/companies", Icon: Building2 },
+      { title: "Audit log", to: "/admin/audit-log", Icon: ScrollText },
+    ],
   },
 ];
-const platformOnly = new Set<string>(["/admin/audit-log"]);
+const platformOnly = new Set<string>(["/admin/audit-log", "/admin/companies"]);
 
 // Rutas que se marcan activas también en sus subpáginas
 const prefixActive = new Set<string>([
@@ -297,7 +301,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </Button>
           {superAdmin && <CompanySwitcher />}
           {adminPage && (
-            <span className={`text-sm text-muted-foreground ${superAdmin ? "hidden lg:inline" : ""}`}>
+            <span
+              className={`text-sm text-muted-foreground ${superAdmin ? "hidden lg:inline" : ""}`}
+            >
               Administration
             </span>
           )}

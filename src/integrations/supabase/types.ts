@@ -1524,6 +1524,14 @@ export type Database = {
         }
         Returns: string
       }
+      save_company: {
+        Args: { p_actor: string; p_data: Json; p_id: string }
+        Returns: string
+      }
+      set_company_owner: {
+        Args: { p_actor: string; p_company: string; p_user: string }
+        Returns: undefined
+      }
       set_client_adviser: {
         Args: {
           p_actor: string
