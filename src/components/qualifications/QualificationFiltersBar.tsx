@@ -4,6 +4,7 @@ import {
   BedDouble,
   CalendarCheck,
   CalendarDays,
+  SquareCheck,
   ChevronDown,
   CircleDot,
   Clock,
@@ -83,6 +84,7 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
   email: Mail,
   phone: Phone,
   textarea: AlignLeft,
+  checkbox: SquareCheck,
   select: CircleDot,
   multiselect: ListChecks,
   date: CalendarDays,
@@ -272,6 +274,18 @@ export function QualificationFiltersBar({
     const value = draft.fields[key] ?? "";
     const domId = `f-${id}`;
     switch (f.field.type) {
+      case "checkbox":
+        return (
+          <Choice
+            id={domId}
+            value={value || "__any"}
+            onChange={(v) => setField(key, v === "__any" ? "" : v)}
+          >
+            <SelectItem value="__any">Any</SelectItem>
+            <SelectItem value="yes">Yes</SelectItem>
+            <SelectItem value="no">No</SelectItem>
+          </Choice>
+        );
       case "select":
       case "multiselect":
         return (

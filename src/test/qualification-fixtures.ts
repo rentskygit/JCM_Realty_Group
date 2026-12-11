@@ -41,7 +41,7 @@ export const voucherQualification: QualData = {
   given_30day_notice: "Yes",
   current_lease_expired: "No",
   voucher_move_reason: "Lease ending",
-  voucher_household_size: 2,
+  voucher_household_size: "2",
   all_members_on_voucher: "Yes",
   head_of_household_working: "Yes",
   voucher_credit_score: "700–749",

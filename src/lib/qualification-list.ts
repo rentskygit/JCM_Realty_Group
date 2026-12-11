@@ -10,7 +10,10 @@ export const SHORT_LABELS: Record<string, string> = {
   email: "Email",
   cities: "Cities",
   has_voucher: "Has voucher",
+  has_raft: "Has Raft",
+  has_homebase: "Has HomeBase",
   voucher_type: "Voucher type",
+  voucher_type_other: "Voucher type details",
   bedrooms: "Bedrooms",
   rent_budget: "Rent budget",
   move_in_date: "Move-in date",
@@ -50,10 +53,21 @@ export const SHORT_LABELS: Record<string, string> = {
   voucher_household_size: "Voucher household size",
   all_members_on_voucher: "All members on voucher",
   members_explanation: "Members explanation",
+  voucher_adults_count: "Voucher adults",
+  voucher_minors_count: "Voucher minors",
+  voucher_minors_ages: "Voucher minors' ages",
   head_of_household_working: "Head of household working",
   voucher_credit_score: "Voucher credit score",
   housing_authority: "Housing authority",
   authority_other_explanation: "Other housing authority",
+  voucher_had_eviction: "Voucher eviction",
+  voucher_eviction_explanation: "Voucher eviction details",
+  voucher_housing_court_history: "Voucher housing court",
+  voucher_housing_court_explanation: "Voucher housing court details",
+  voucher_outstanding_debts: "Voucher outstanding debts",
+  voucher_outstanding_debts_explanation: "Voucher debt details",
+  voucher_felony_convictions: "Voucher felony convictions",
+  voucher_felony_explanation: "Voucher felony details",
   voucher_notes: "Voucher notes",
   available_days: "Available days",
   available_time: "Available time",
@@ -74,7 +88,7 @@ export type QualField = {
 export const QUAL_FIELDS: QualField[] = (Object.keys(QUALIFICATION_PAGES) as PageKey[]).flatMap(
   (page) =>
     Object.entries(QUALIFICATION_PAGES[page].fields)
-      .filter(([, f]) => f.type !== "checkbox")
+      .filter(([key]) => key !== "has_voucher")
       .map(([key, field]) => ({
         key,
         field,
@@ -108,6 +122,7 @@ export function validFieldFilter(key: string, value: string) {
   if (!f || !value) return false;
   if (f.field.type === "date") return DATE_RANGE.test(value) && value !== "..";
   if (f.field.type === "number") return NUMBER_RANGE.test(value) && value !== "..";
+  if (f.field.type === "checkbox") return value === "yes" || value === "no";
   return value.length <= 200;
 }
 

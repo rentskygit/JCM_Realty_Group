@@ -4,6 +4,7 @@ import {
   getQualification,
   listQualifications,
   listClientUsers,
+  getMyQualificationDraft,
 } from "@/lib/qualifications.functions";
 import type { QualificationFilters } from "@/lib/qualification-validation";
 export const myQualificationQuery = queryOptions({
@@ -23,4 +24,8 @@ export const qualificationsQuery = (filters: QualificationFilters) =>
 export const clientUsersQuery = queryOptions({
   queryKey: ["qualifications", "clients"],
   queryFn: () => listClientUsers(),
+});
+export const myQualificationDraftQuery = queryOptions({
+  queryKey: ["qualifications", "draft", "mine"],
+  queryFn: () => getMyQualificationDraft(),
 });

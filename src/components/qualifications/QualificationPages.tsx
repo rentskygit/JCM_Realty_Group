@@ -1,4 +1,4 @@
-import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { FileCheck2, ArrowLeft, Pencil, Eye, Plus } from "lucide-react";
@@ -6,8 +6,16 @@ import { useAuth } from "@/hooks/useAuth";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { Button } from "@/components/ui/button";
-import { myQualificationQuery, qualificationQuery } from "@/lib/qualifications-query";
-import { saveMyQualification } from "@/lib/qualifications.functions";
+import {
+  myQualificationDraftQuery,
+  myQualificationQuery,
+  qualificationQuery,
+} from "@/lib/qualifications-query";
+import {
+  saveMyQualification,
+  saveMyQualificationDraft,
+  type QualificationDraft,
+} from "@/lib/qualifications.functions";
 import { QualificationWizard } from "./QualificationWizard";
 import {
   QualificationDetails,
@@ -18,7 +26,12 @@ import {
   qualificationPrintName,
 } from "./QualificationDetails";
 import { DownloadPdfButton, pdfFileName } from "@/components/print/PrintableDocument";
-import type { QualData } from "@/lib/forms/qualification-schema";
+import {
+  activePath,
+  upgradeQualificationData,
+  type PageKey,
+  type QualData,
+} from "@/lib/forms/qualification-schema";
 import type { QualificationRecord } from "@/lib/qualification-validation";
 import type { ReactNode } from "react";
 export function qualificationRecord(
@@ -27,8 +40,16 @@ export function qualificationRecord(
   return {
     ...q,
     data:
-      q.data && typeof q.data === "object" && !Array.isArray(q.data) ? (q.data as QualData) : {},
+      q.data && typeof q.data === "object" && !Array.isArray(q.data)
+        ? upgradeQualificationData(q.data as QualData)
+        : {},
   };
+}
+// "Step 3 of 6" para un progreso guardado
+export function draftProgress(draft: Pick<QualificationDraft, "data" | "page">) {
+  const path = activePath(draft.data);
+  const index = Math.max(0, path.indexOf(draft.page as PageKey));
+  return `Step ${index + 1} of ${path.length}`;
 }
 export function QualificationShell({ children }: { children: ReactNode }) {
   return (
@@ -41,6 +62,7 @@ export function QualificationShell({ children }: { children: ReactNode }) {
 }
 export function MyQualifications() {
   const { data: q } = useSuspenseQuery(myQualificationQuery);
+  const { data: draft } = useQuery(myQualificationDraftQuery);
   const { user } = useAuth();
   return (
     <QualificationShell>
@@ -48,16 +70,34 @@ export function MyQualifications() {
       {!q ? (
         <div className="border-y border-border py-12">
           <FileCheck2 className="mb-5 size-10 text-copper" />
-          <h2 className="text-xl">You haven't filled out your qualification yet</h2>
-          <p className="mb-6 mt-3 text-muted-foreground">
-            Complete the form once to be considered for showings.
-          </p>
-          <Button asChild>
-            <Link to="/qualifications/new">
-              <Plus />
-              Start Qualification
-            </Link>
-          </Button>
+          {draft ? (
+            <>
+              <h2 className="text-xl">Your qualification is in progress</h2>
+              <p className="mb-6 mt-3 text-muted-foreground">
+                {draftProgress(draft)} · saved {qualificationDate(draft.updated_at, true)}. Pick up
+                where you left off.
+              </p>
+              <Button asChild>
+                <Link to="/qualifications/new">
+                  <Pencil />
+                  Continue Qualification
+                </Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              <h2 className="text-xl">You haven't filled out your qualification yet</h2>
+              <p className="mb-6 mt-3 text-muted-foreground">
+                Complete the form once to be considered for showings.
+              </p>
+              <Button asChild>
+                <Link to="/qualifications/new">
+                  <Plus />
+                  Start Qualification
+                </Link>
+              </Button>
+            </>
+          )}
         </div>
       ) : (
         <div className="max-w-xl rounded-lg border border-border p-6">
@@ -99,12 +139,18 @@ export function MyQualifications() {
 const empty: QualData = {};
 export function MyQualificationForm({ edit = false }: { edit?: boolean }) {
   const { data: q } = useSuspenseQuery(myQualificationQuery);
+  const { data: draft } = useSuspenseQuery(myQualificationDraftQuery);
   const { user } = useAuth();
   const save = useServerFn(saveMyQualification);
+  const saveDraft = useServerFn(saveMyQualificationDraft);
   const qc = useQueryClient();
   const navigate = useNavigate();
   if (!user) return null;
-  const initial = edit && q ? qualificationRecord(q).data : empty;
+  const saved = edit && q ? qualificationRecord(q).data : empty;
+  // Retoma el progreso guardado si es más reciente que lo ya enviado
+  const resume =
+    draft && (!(edit && q) || !q?.updated_at || draft.updated_at > q.updated_at) ? draft : null;
+  const initial = resume ? upgradeQualificationData(resume.data as QualData) : saved;
   return (
     <QualificationShell>
       <div className="mx-auto max-w-2xl">
@@ -119,6 +165,12 @@ export function MyQualificationForm({ edit = false }: { edit?: boolean }) {
           userId={user.id}
           {...(edit && q ? { qualificationId: q.id } : {})}
           initialData={initial}
+          {...(resume ? { initialPage: resume.page } : {})}
+          onProgress={(data, page) => {
+            void saveDraft({ data: { data, page } }).catch(() => {
+              /* Si no se puede guardar el progreso, el formulario sigue funcionando. */
+            });
+          }}
           onSubmit={async (data) => {
             const id = await save({ data: { data } });
             await qc.invalidateQueries({ queryKey: ["qualifications"] });

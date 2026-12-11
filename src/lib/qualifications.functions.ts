@@ -9,6 +9,12 @@ import {
 } from "@/lib/qualification-validation";
 import type { Json } from "@/integrations/supabase/types";
 const idInput = z.object({ id: z.uuid() });
+// Al enviar la qualification, el progreso guardado de ese usuario ya no hace falta.
+async function clearDraft(userId: string | null) {
+  if (!userId) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await supabaseAdmin.from("qualification_drafts").delete().eq("user_id", userId);
+}
 // Copia a Airtable lo guardado (si Airtable falla, el guardado en la web sigue siendo válido).
 async function pushToAirtable(id: string) {
   try {
@@ -76,6 +82,7 @@ export const saveMyQualification = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (saved.error) throw new Error("Couldn't save your qualification. Please try again.");
+      await clearDraft(context.userId);
       await pushToAirtable(saved.data.id);
       return saved.data.id;
     }
@@ -85,6 +92,7 @@ export const saveMyQualification = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (!inserted.error) {
+      await clearDraft(context.userId);
       await pushToAirtable(inserted.data.id);
       return inserted.data.id;
     }
@@ -96,6 +104,7 @@ export const saveMyQualification = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (!saved.error) {
+        await clearDraft(context.userId);
         await pushToAirtable(saved.data.id);
         return saved.data.id;
       }
@@ -163,6 +172,12 @@ export const listQualifications = createServerFn({ method: "POST" })
           break;
         case "multiselect":
           query = query.filter(`data->${key}`, "cs", JSON.stringify([value]));
+          break;
+        case "checkbox":
+          query =
+            value === "yes"
+              ? query.eq(column, "true")
+              : query.or(`${column}.is.null,${column}.neq.true`);
           break;
         case "date": {
           const { from, to } = splitRange(value);
@@ -312,6 +327,7 @@ export const createQualification = createServerFn({ method: "POST" })
       "qualification",
       result.data,
     );
+    await clearDraft(data.userId);
     await pushToAirtable(result.data);
     return result.data;
   });
@@ -341,6 +357,7 @@ export const updateQualification = createServerFn({ method: "POST" })
       "qualification",
       result.data,
     );
+    await clearDraft(data.userId);
     await pushToAirtable(result.data);
     return result.data;
   });
@@ -355,4 +372,81 @@ export const syncQualificationsNow = createServerFn({ method: "POST" })
       throw Object.assign(new Error("Only JCM can sync qualifications."), { statusCode: 403 });
     const { runQualificationsSync } = await import("@/lib/airtable-qualifications.server");
     return runQualificationsSync();
+  });
+
+// ---------- Progreso guardado (formulario sin terminar) ----------
+const draftInput = z.object({
+  data: qualificationDataInput,
+  page: z.enum([
+    "contact",
+    "housing",
+    "household",
+    "employment",
+    "background",
+    "voucher",
+    "showing",
+  ]),
+});
+export type QualificationDraft = {
+  data: Record<string, unknown>;
+  page: z.infer<typeof draftInput>["page"];
+  updated_at: string;
+};
+async function readDraft(userId: string): Promise<QualificationDraft | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const r = await supabaseAdmin
+    .from("qualification_drafts")
+    .select("data,page,updated_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  // Si la tabla aún no existe (falta el SQL del paso 28), simplemente no hay progreso guardado.
+  if (r.error || !r.data) return null;
+  const data =
+    r.data.data && typeof r.data.data === "object" && !Array.isArray(r.data.data)
+      ? (r.data.data as Record<string, unknown>)
+      : {};
+  return {
+    data,
+    page: draftInput.shape.page.catch("contact").parse(r.data.page),
+    updated_at: r.data.updated_at,
+  };
+}
+
+// El cliente: su progreso guardado
+export const getMyQualificationDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => readDraft(context.userId));
+
+// El cliente: guarda su progreso mientras llena el formulario (automático)
+export const saveMyQualificationDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => draftInput.parse(v))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const r = await supabaseAdmin.from("qualification_drafts").upsert(
+      {
+        user_id: context.userId,
+        data: data.data as Exclude<Json, null>,
+        page: data.page,
+        updated_by: context.userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" },
+    );
+    if (r.error) throw new Error("Couldn't save your progress.");
+    return true;
+  });
+
+// Staff: progreso guardado de un cliente (al elegirlo en "Assign to user")
+export const getClientQualificationDraft = createServerFn({ method: "POST" })
+  .middleware([staff])
+  .inputValidator((v: unknown) => z.object({ userId: z.uuid() }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { assertClientInScope } = await import("@/lib/company-scope.server");
+    await assertClientInScope(
+      context.scope,
+      data.userId,
+      "The selected user is not one of your clients.",
+    );
+    return readDraft(data.userId);
   });

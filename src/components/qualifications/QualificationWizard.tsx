@@ -24,15 +24,23 @@ export function QualificationWizard({
   initialData = emptyData,
   onSubmit,
   submitDisabled = false,
+  initialPage = "contact",
+  onProgress,
 }: {
   userId: string;
   qualificationId?: string;
   initialData?: QualData;
   onSubmit: (data: QualData) => Promise<void>;
   submitDisabled?: boolean;
+  // Página donde se retoma un progreso guardado
+  initialPage?: PageKey;
+  // Se llama (con pausa) cuando el usuario cambia algo, para guardar su progreso
+  onProgress?: (data: QualData, page: PageKey) => void;
 }) {
   const [data, setData] = useState<QualData>(initialData);
-  const [pageKey, setPageKey] = useState<PageKey>("contact");
+  const [pageKey, setPageKey] = useState<PageKey>(initialPage);
+  const touched = useRef(false);
+  const submitting = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
@@ -60,11 +68,23 @@ export function QualificationWizard({
       /* Storage can be disabled. */
     }
   }, [data, draftKey, ready]);
+  // Guarda el progreso 1,5 s después del último cambio (solo si el usuario tocó algo)
+  const progress = useRef(onProgress);
+  progress.current = onProgress;
+  const tracking = Boolean(onProgress);
+  useEffect(() => {
+    if (!tracking || !ready || sent.current || !touched.current) return;
+    const timer = setTimeout(() => {
+      if (!sent.current && !submitting.current) progress.current?.(data, pageKey);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [data, pageKey, ready, tracking]);
   const path = activePath(data);
   const index = Math.max(0, path.indexOf(pageKey));
   const current = path[index] ?? "contact";
   const page = QUALIFICATION_PAGES[current];
   function move(key: PageKey) {
+    touched.current = true;
     setPageKey(key);
     setErrors({});
     setFailure("");
@@ -74,6 +94,7 @@ export function QualificationWizard({
     });
   }
   function update(key: string, value: unknown) {
+    touched.current = true;
     setData((d) => ({ ...d, [key]: value }));
     setErrors((e) => {
       const next = { ...e };
@@ -95,6 +116,7 @@ export function QualificationWizard({
       return;
     }
     if (submitDisabled) return;
+    submitting.current = true;
     setSaving(true);
     setFailure("");
     try {
@@ -110,6 +132,7 @@ export function QualificationWizard({
         e instanceof Error ? e.message : "Couldn't save your qualification. Please try again.",
       );
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }

@@ -1575,6 +1575,31 @@ export type Database = {
           },
         ]
       }
+      qualification_drafts: {
+        Row: {
+          data: Json
+          page: string
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          data?: Json
+          page?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          data?: Json
+          page?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       qualifications: {
         Row: {
           company_id: string | null

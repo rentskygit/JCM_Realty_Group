@@ -150,7 +150,8 @@ export const getUpcomingShowingCount = createServerFn({ method: "POST" })
     }).formatToParts(new Date());
     const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
     const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
-    const nextOrder = Math.max(1, hour - 7 + (minute > 0 ? 1 : 0));
+    // Franjas de 30 minutos desde las 8:00am: la siguiente que todavía no empezó
+    const nextOrder = Math.max(1, Math.ceil((hour * 60 + minute - 8 * 60) / 30) + 1);
     const r = await context.supabase
       .from("showings")
       .select("id", { count: "exact", head: true })

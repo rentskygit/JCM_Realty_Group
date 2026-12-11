@@ -81,7 +81,7 @@ const showing = {
   property_id: property.id,
   property,
   showing_date: "2031-12-02",
-  showing_time: "10:00 AM",
+  showing_time: "10:00am / 10:30am",
   status: "pending",
   created_at: "2026-11-26T12:00:00Z",
 };
@@ -131,11 +131,11 @@ describe("Showing client actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Schedule a showing" }));
     await screen.findByLabelText("Date");
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2031-12-02" } });
-    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "10:00 AM" } });
+    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "10:00am / 10:30am" } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
     await waitFor(() =>
       expect(m.create).toHaveBeenCalledWith({
-        data: { propertyId: property.id, date: "2031-12-02", time: "10:00 AM" },
+        data: { propertyId: property.id, date: "2031-12-02", time: "10:00am / 10:30am" },
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -146,7 +146,7 @@ describe("Showing client actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Schedule a showing" }));
     await screen.findByLabelText("Date");
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2031-12-02" } });
-    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "10:00 AM" } });
+    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "10:00am / 10:30am" } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
     await waitFor(() =>
       expect(m.toast).toHaveBeenCalledWith("This client already has 3 showings on that day."),
@@ -163,7 +163,7 @@ describe("Showing client actions", () => {
     fireEvent.click(submit);
     await waitFor(() =>
       expect(m.reschedule).toHaveBeenCalledWith({
-        data: { id: showing.id, date: "2031-12-03", time: "10:00 AM" },
+        data: { id: showing.id, date: "2031-12-03", time: "10:00am / 10:30am" },
       }),
     );
   });

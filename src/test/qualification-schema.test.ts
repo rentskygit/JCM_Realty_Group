@@ -65,7 +65,7 @@ describe("Qualification business rules", () => {
         ...standard,
         pet_type_other: "Hidden",
         showing_date: "2099-12-10",
-        showing_time: "8:00 AM",
+        showing_time: "8:00am / 8:30am",
       }),
     ).not.toHaveProperty("showing_date"));
   it("hides adult and minor counts for a single person", () => {
@@ -115,10 +115,10 @@ describe("Qualification business rules", () => {
     expect(errors).toHaveProperty("showing_time");
     expect(validateAll(standard, today)).not.toHaveProperty("showing_date");
   });
-  it("provides exactly 13 showing times from 8 AM through 8 PM", () => {
-    expect(SHOWING_TIMES).toHaveLength(13);
-    expect(SHOWING_TIMES[0]).toBe("8:00 AM");
-    expect(SHOWING_TIMES[12]).toBe("8:00 PM");
+  it("provides 25 half-hour showing slots from 8:00am through 8:30pm", () => {
+    expect(SHOWING_TIMES).toHaveLength(25);
+    expect(SHOWING_TIMES[0]).toBe("8:00am / 8:30am");
+    expect(SHOWING_TIMES[24]).toBe("8:00pm / 8:30pm");
   });
   it("requires today or later in the browser", () => {
     expect(validateAll({ ...standard, move_in_date: "2026-11-26" }, today)).toHaveProperty(

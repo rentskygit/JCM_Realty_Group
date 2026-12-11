@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -30,15 +30,21 @@ import {
   createQualification,
   updateQualification,
   checkUserQualification,
+  getClientQualificationDraft,
+  type QualificationDraft,
 } from "@/lib/qualifications.functions";
-import { qualificationFullName, type QualData } from "@/lib/forms/qualification-schema";
+import {
+  qualificationFullName,
+  upgradeQualificationData,
+  type QualData,
+} from "@/lib/forms/qualification-schema";
 import {
   defaultQualificationFilters,
   type QualificationFilters,
 } from "@/lib/qualification-validation";
 import { QualificationWizard } from "./QualificationWizard";
 import { QualificationType, qualificationDate, qualificationValue } from "./QualificationDetails";
-import { qualificationRecord } from "./QualificationPages";
+import { draftProgress, qualificationRecord } from "./QualificationPages";
 import { useAuth } from "@/hooks/useAuth";
 import { CompanyCell } from "@/components/admin/CompanySwitcher";
 import { QualificationsSyncPanel } from "./QualificationsSyncPanel";
@@ -293,6 +299,30 @@ function AdminQualificationForm({
   const [error, setError] = useState("");
   const generation = useRef(0);
   const check = useServerFn(checkUserQualification);
+  const loadDraft = useServerFn(getClientQualificationDraft);
+  // Progreso que el cliente dejó sin terminar; se carga al elegirlo
+  const [resume, setResume] = useState<QualificationDraft | null>(null);
+  const [wizardKey, setWizardKey] = useState(0);
+  function applyDraft(draft: QualificationDraft | null) {
+    setResume(draft);
+    setWizardKey((k) => k + 1);
+  }
+  async function findDraft(id: string, v: number) {
+    try {
+      const draft = await loadDraft({ data: { userId: id } });
+      if (v !== generation.current) return;
+      // Al editar, solo si el progreso es más reciente que la qualification guardada
+      const newer = !q?.updated_at || (draft && draft.updated_at > q.updated_at);
+      if (draft && newer) applyDraft(draft);
+    } catch {
+      /* Sin progreso guardado: se sigue con el formulario normal. */
+    }
+  }
+  // Al abrir una qualification de un cliente, se revisa si dejó cambios sin terminar.
+  useEffect(() => {
+    if (q?.user_id) void findDraft(q.user_id, generation.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const create = useServerFn(createQualification);
   const update = useServerFn(updateQualification);
   const qc = useQueryClient();
@@ -304,6 +334,7 @@ function AdminQualificationForm({
     setOtherId(null);
     setConfirmed(false);
     setError("");
+    if (resume) applyDraft(null);
     if (!id) {
       setChecking(false);
       return;
@@ -313,6 +344,7 @@ function AdminQualificationForm({
       const existing = await check({ data: { userId: id } });
       if (v !== generation.current) return;
       if (existing && existing !== q?.id) setOtherId(existing);
+      else if (!existing || existing === q?.id) await findDraft(id, v);
     } catch (e) {
       if (v === generation.current)
         setError(e instanceof Error ? e.message : "Couldn't check qualification.");
@@ -370,6 +402,27 @@ function AdminQualificationForm({
           </p>
         )}
       </div>
+      {resume && (
+        <div
+          className="mb-8 rounded-lg border border-brand-blue/20 bg-brand-blue/10 p-5 text-sm"
+          role="status"
+        >
+          <p className="font-medium">Saved progress loaded</p>
+          <p className="mt-1 text-muted-foreground">
+            This client left the qualification unfinished ({draftProgress(resume)}, saved{" "}
+            {qualificationDate(resume.updated_at, true)}). It continues from where they stopped.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={() => applyDraft(null)}
+          >
+            Start without the saved progress
+          </Button>
+        </div>
+      )}
       {q && otherId && (
         <div className="mb-8 rounded-lg border border-warning-border bg-warning p-5 text-warning-foreground">
           <p>This user already has a qualification. Submitting will overwrite it.</p>
@@ -384,9 +437,13 @@ function AdminQualificationForm({
         </div>
       )}
       <QualificationWizard
+        key={wizardKey}
         userId={user.id}
         {...(q ? { qualificationId: q.id } : {})}
-        initialData={q?.data ?? empty}
+        initialData={
+          resume ? upgradeQualificationData(resume.data as QualData) : (q?.data ?? empty)
+        }
+        {...(resume ? { initialPage: resume.page } : {})}
         submitDisabled={checking || Boolean(error) || Boolean(otherId && (!q || !confirmed))}
         onSubmit={async (data) => {
           if (checking || error || (otherId && !confirmed))

@@ -22,22 +22,11 @@ describe("Showing business rules", () => {
   it("paginates staff clients by twenty", () => {
     expect(STAFF_SHOWINGS_PAGE_SIZE).toBe(20);
   });
-  it("has exactly the thirteen hourly slots from 8 AM to 8 PM", () => {
-    expect(SHOWING_TIMES).toEqual([
-      "8:00 AM",
-      "9:00 AM",
-      "10:00 AM",
-      "11:00 AM",
-      "12:00 PM",
-      "1:00 PM",
-      "2:00 PM",
-      "3:00 PM",
-      "4:00 PM",
-      "5:00 PM",
-      "6:00 PM",
-      "7:00 PM",
-      "8:00 PM",
-    ]);
+  it("has the 25 half-hour slots from 8:00am to 8:30pm", () => {
+    expect(SHOWING_TIMES).toHaveLength(25);
+    expect(SHOWING_TIMES[0]).toBe("8:00am / 8:30am");
+    expect(SHOWING_TIMES[1]).toBe("8:30am / 9:00am");
+    expect(SHOWING_TIMES[24]).toBe("8:00pm / 8:30pm");
   });
   it("rejects unscheduled time slots", () => {
     expect(scheduleInput.safeParse({ date: "2026-11-27", time: "8:30 AM" }).success).toBe(false);
@@ -123,6 +112,6 @@ describe("Showing business rules", () => {
     expect(safeShowingReturn("/apartments/\\evil.example")).toBe("/dashboard");
   });
   it("formats the specified showing without a timezone shift", () => {
-    expect(formatShowing("2026-11-26", "10:00 AM")).toBe("Nov 26, 2026 · 10:00 AM");
+    expect(formatShowing("2026-11-26", "10:00am / 10:30am")).toBe("Nov 26, 2026 · 10:00am / 10:30am");
   });
 });

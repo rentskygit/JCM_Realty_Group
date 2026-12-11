@@ -7,6 +7,7 @@ import {
   activePath,
   isFieldVisible,
   QUALIFICATION_PAGES,
+  upgradeQualificationData,
   type QualData,
 } from "@/lib/forms/qualification-schema";
 import { validFieldFilter } from "@/lib/qualification-list";
@@ -75,7 +76,8 @@ export function qualificationErrors(data: QualData, today: string) {
     }
   return errors;
 }
-export function validatedQualification(data: QualData, today: string) {
+export function validatedQualification(input: QualData, today: string) {
+  const data = upgradeQualificationData(input);
   const errors = qualificationErrors(data, today);
   if (Object.keys(errors).length)
     throw new Error(Object.values(errors)[0] ?? "Please complete all required fields.");

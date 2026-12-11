@@ -13,6 +13,7 @@ import {
   isFieldVisible,
   MA_CITIES,
   QUALIFICATION_PAGES,
+  upgradeQualificationData,
   type QualData,
 } from "@/lib/forms/qualification-schema";
 import type { Json } from "@/integrations/supabase/types";
@@ -69,6 +70,13 @@ export const Q = {
   authority: "fld00mC1JoIiQxKKf",
   authorityOther: "fldpJ5H8oKaCsFf3N",
   voucherNotes: "fldK6NSYG2rJzKY56",
+  voucherAdults: "fldSdx6kzghv3aLln",
+  voucherMinors: "fldysHHyJKFf5LKTL",
+  voucherMinorsAges: "fldnNVkZj0meN4FoE",
+  voucherEviction: "fldKhoCgh9N62Vo1h",
+  voucherCourt: "fldpYfjJOzez4fkHV",
+  voucherDebts: "fldusJIFvsRq1pptM",
+  voucherFelony: "fld4lUoPgAoWgezII",
   days: "fldarsKqX4tvvzZrH",
   times: "fldJklQ2oX9XVMpE2",
   showingDate: "fldOTs8vC8E4oxR0p",
@@ -234,6 +242,11 @@ function yesNoExplained(d: QualData, value: unknown, yesKey: string, explanation
     if (!/^yes[.!\s]*$/i.test(s)) d[explanationKey] = s;
   }
 }
+// "0" menores no es una opción del formulario (la pregunta se oculta cuando todos son adultos)
+const count = (v: unknown) => {
+  const s = text(v);
+  return s === "0" ? null : s;
+};
 const num = (v: unknown) => {
   const n = typeof v === "number" ? v : parseFloat(str(v).replace(/[^0-9.]/g, ""));
   return Number.isFinite(n) ? n : null;
@@ -264,7 +277,8 @@ export function qualificationFromAirtable(f: Fields): QualData {
   set("email", normalizeEmail(f[Q.email]));
   set("cities", parseCities(text(f[Q.city])));
   const assistance = text(f[Q.govAssist]);
-  const voucher = f[Q.hasVoucher] === true || Boolean(assistance && !/^no$/i.test(assistance));
+  // El check de Airtable también se marca con Raft/HomeBase: el tipo de asistencia decide.
+  const voucher = assistance ? !/^no$/i.test(assistance) : f[Q.hasVoucher] === true;
   d["has_voucher"] = voucher;
   if (voucher && assistance && !/^no$/i.test(assistance))
     set("voucher_type", VOUCHER_NAMES[assistance] ?? assistance);
@@ -279,7 +293,7 @@ export function qualificationFromAirtable(f: Fields): QualData {
   set("pet_type_other", text(f[Q.petOther]));
   set("people_count", text(f[Q.people]));
   set("adults_count", text(f[Q.adults]));
-  set("minors_count", text(f[Q.minors]));
+  set("minors_count", count(f[Q.minors]));
   set("minors_ages", text(f[Q.minorsAges]));
   set("all_adults_employed", text(f[Q.allWork]));
   set("employed_count", text(f[Q.peopleWork]));
@@ -297,17 +311,34 @@ export function qualificationFromAirtable(f: Fields): QualData {
   yesNoExplained(d, f[Q.felony], "felony_convictions", "felony_explanation");
   set("background_notes", text(f[Q.notes]));
   // Ruta voucher
-  set("voucher_bedrooms", bedrooms(f[Q.voucherBeds]));
+  set("voucher_bedrooms", bedrooms(f[Q.voucherBeds]) ?? bedrooms(f[Q.bedrooms]));
   set("landlord_knows", text(f[Q.landlordKnows]));
   set("given_30day_notice", text(f[Q.notice30]));
   set("current_lease_expired", text(f[Q.leaseExpired]));
   set("voucher_move_reason", text(f[Q.voucherReason]) ?? text(f[Q.moveReason]));
-  set("voucher_household_size", num(f[Q.voucherPeople]));
+  set("voucher_household_size", text(f[Q.voucherPeople]));
   const membersWhy = text(f[Q.voucherPeopleWhy]);
   if (membersWhy && !NO_ANSWER.test(membersWhy)) {
     d["all_members_on_voucher"] = "No";
     d["members_explanation"] = membersWhy;
   }
+  set("voucher_adults_count", text(f[Q.voucherAdults]));
+  set("voucher_minors_count", count(f[Q.voucherMinors]));
+  set("voucher_minors_ages", text(f[Q.voucherMinorsAges]));
+  yesNoExplained(d, f[Q.voucherEviction], "voucher_had_eviction", "voucher_eviction_explanation");
+  yesNoExplained(
+    d,
+    f[Q.voucherCourt],
+    "voucher_housing_court_history",
+    "voucher_housing_court_explanation",
+  );
+  yesNoExplained(
+    d,
+    f[Q.voucherDebts],
+    "voucher_outstanding_debts",
+    "voucher_outstanding_debts_explanation",
+  );
+  yesNoExplained(d, f[Q.voucherFelony], "voucher_felony_convictions", "voucher_felony_explanation");
   set("head_of_household_working", text(f[Q.holderWork]));
   set("voucher_credit_score", text(f[Q.credit]));
   set("housing_authority", text(f[Q.authority]));
@@ -320,11 +351,13 @@ export function qualificationFromAirtable(f: Fields): QualData {
   d["schedule_now"] = showingDate ? "Yes" : "No";
   set("showing_date", showingDate);
   set("showing_time", text(f[Q.showingHour]));
-  return pruneQualification(d);
+  return pruneQualification(upgradeQualificationData(d));
 }
 
 // ---------- web → Airtable ----------
-type Entry = { keys: string[]; fid: string; air: (d: QualData) => unknown };
+// exact: se compara con el valor guardado en Airtable (no con lo que la web lee de él),
+// para campos que Airtable comparte entre los dos caminos o que la web no lee.
+type Entry = { keys: string[]; fid: string; air: (d: QualData) => unknown; exact?: boolean };
 const plain = (key: string, fid: string): Entry => ({
   keys: [key],
   fid,
@@ -360,7 +393,12 @@ const ENTRIES: Entry[] = [
     fid: Q.city,
     air: (d) => (Array.isArray(d["cities"]) ? (d["cities"] as unknown[]).join(", ") : "") || null,
   },
-  { keys: ["has_voucher"], fid: Q.hasVoucher, air: (d) => hasVoucher(d) },
+  {
+    keys: ["has_voucher", "has_raft", "has_homebase"],
+    fid: Q.hasVoucher,
+    air: (d) => hasVoucher(d) || d["has_raft"] === true || d["has_homebase"] === true,
+    exact: true,
+  },
   {
     keys: ["has_voucher", "voucher_type"],
     fid: Q.govAssist,
@@ -393,16 +431,22 @@ const ENTRIES: Entry[] = [
   explained("felony_convictions", "felony_explanation", Q.felony),
   plain("background_notes", Q.notes),
   plain("voucher_bedrooms", Q.voucherBeds),
+  // Como hacía Tally: "Bedrooms", "Razon Moving" y "Credit Score" llevan el valor final
+  // de cualquiera de los dos caminos (estándar o voucher).
+  { ...plain("voucher_bedrooms", Q.bedrooms), exact: true },
   plain("landlord_knows", Q.landlordKnows),
   plain("given_30day_notice", Q.notice30),
   plain("current_lease_expired", Q.leaseExpired),
   plain("voucher_move_reason", Q.voucherReason),
-  {
-    keys: ["voucher_household_size"],
-    fid: Q.voucherPeople,
-    air: (d) =>
-      num(d["voucher_household_size"]) == null ? null : String(num(d["voucher_household_size"])),
-  },
+  { ...plain("voucher_move_reason", Q.moveReason), exact: true },
+  plain("voucher_household_size", Q.voucherPeople),
+  plain("voucher_adults_count", Q.voucherAdults),
+  plain("voucher_minors_count", Q.voucherMinors),
+  plain("voucher_minors_ages", Q.voucherMinorsAges),
+  explained("voucher_had_eviction", "voucher_eviction_explanation", Q.voucherEviction),
+  explained("voucher_housing_court_history", "voucher_housing_court_explanation", Q.voucherCourt),
+  explained("voucher_outstanding_debts", "voucher_outstanding_debts_explanation", Q.voucherDebts),
+  explained("voucher_felony_convictions", "voucher_felony_explanation", Q.voucherFelony),
   plain("members_explanation", Q.voucherPeopleWhy),
   plain("head_of_household_working", Q.holderWork),
   plain("voucher_credit_score", Q.credit),
@@ -415,11 +459,13 @@ const ENTRIES: Entry[] = [
   plain("showing_time", Q.showingHour),
 ];
 // Campos de la web que vienen de Airtable (los demás solo existen en la web y se conservan)
-const COVERED = new Set([
-  ...ENTRIES.flatMap((e) => e.keys),
-  "all_members_on_voucher",
-  "schedule_now",
-]);
+// Raft y HomeBase solo existen en la web (en Airtable comparten el check con el voucher)
+const WEB_ONLY = ["has_raft", "has_homebase"];
+const COVERED = new Set(
+  (
+    [...ENTRIES.flatMap((e) => e.keys), "all_members_on_voucher", "schedule_now"] as string[]
+  ).filter((k) => !WEB_ONLY.includes(k)),
+);
 
 function visibleKeys(d: QualData) {
   const keys = new Set<string>();
@@ -433,13 +479,20 @@ const same = (a: unknown, b: unknown) =>
   JSON.stringify(Array.isArray(b) ? [...b].sort() : (b ?? null));
 
 // Campos a escribir en Airtable: solo los de la web que cambiaron frente a lo que hay en Airtable.
-export function airtableChanges(web: QualData, current: QualData | null): Fields {
+export function airtableChanges(
+  web: QualData,
+  current: QualData | null,
+  raw: Fields | null = null,
+): Fields {
   const visible = visibleKeys(web);
   const out: Fields = {};
   for (const entry of ENTRIES) {
     if (!entry.keys.some((k) => visible.has(k))) continue;
     const value = entry.air(web);
-    if (current && same(value, entry.air(current))) continue;
+    if (entry.exact && raw) {
+      const stored = typeof value === "boolean" ? raw[entry.fid] === true : text(raw[entry.fid]);
+      if (same(value, stored)) continue;
+    } else if (current && same(value, entry.air(current))) continue;
     if (!current && (value == null || (Array.isArray(value) && !value.length))) continue;
     out[entry.fid] = value;
   }
@@ -450,7 +503,9 @@ export function airtableChanges(web: QualData, current: QualData | null): Fields
 export function mergeFromAirtable(web: QualData, air: QualData): QualData {
   const merged: QualData = {};
   for (const [k, v] of Object.entries(web)) if (!COVERED.has(k)) merged[k] = v;
-  return pruneQualification({ ...merged, ...air });
+  const incoming: QualData = { ...air };
+  for (const k of WEB_ONLY) delete incoming[k];
+  return pruneQualification({ ...merged, ...incoming });
 }
 
 // ---------- Airtable API ----------
@@ -578,7 +633,11 @@ export async function pushQualification(id: string) {
   if (link.data) {
     const current = (await recordsById([link.data.record_id])).get(link.data.record_id);
     if (!current) return;
-    const changes = airtableChanges(q.data, qualificationFromAirtable(current.fields));
+    const changes = airtableChanges(
+      q.data,
+      qualificationFromAirtable(current.fields),
+      current.fields,
+    );
     const [rec] = Object.keys(changes).length
       ? await patchRecords([{ id: current.id, fields: changes }])
       : [current];
@@ -718,7 +777,7 @@ export async function runQualificationsSync(): Promise<QualificationsSyncResult>
           existing.data = webData;
           result.updatedWeb += 1;
         } else {
-          const changes = airtableChanges(webData, air);
+          const changes = airtableChanges(webData, air, rec.fields);
           if (Object.keys(changes).length) {
             const [patched] = await patchRecords([{ id: rec.id, fields: changes }]);
             if (patched) rec.fields = { ...rec.fields, ...patched.fields };
@@ -829,7 +888,7 @@ export async function runQualificationsSync(): Promise<QualificationsSyncResult>
           linkUpdates.push(await linkRow(q.id, rec, webData));
           continue;
         }
-        const changes = airtableChanges(q.data, air);
+        const changes = airtableChanges(q.data, air, rec.fields);
         if (Object.keys(changes).length) patches.push({ id: rec.id, fields: changes });
         else linkUpdates.push(await linkRow(q.id, rec, q.data));
       }
