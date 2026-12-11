@@ -496,6 +496,24 @@ export function airtableChanges(
     if (!current && (value == null || (Array.isArray(value) && !value.length))) continue;
     out[entry.fid] = value;
   }
+  // Lo que en la web ya no aplica (el otro camino, voucher o estándar, y las preguntas
+  // condicionales que quedaron ocultas) se borra también en Airtable.
+  if (raw) {
+    const inUse = new Set(
+      ENTRIES.filter((e) => e.keys.some((k) => visible.has(k))).map((e) => e.fid),
+    );
+    for (const entry of ENTRIES) {
+      if (inUse.has(entry.fid) || entry.fid in out) continue;
+      const stored = raw[entry.fid];
+      const filled =
+        stored != null &&
+        stored !== "" &&
+        stored !== false &&
+        !(Array.isArray(stored) && !stored.length);
+      if (!filled) continue;
+      out[entry.fid] = Array.isArray(stored) ? [] : typeof stored === "boolean" ? false : null;
+    }
+  }
   return out;
 }
 
