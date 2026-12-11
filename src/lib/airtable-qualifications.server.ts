@@ -86,7 +86,7 @@ export const Q = {
 } as const;
 
 // Registros nuevos por ejecución (cada 5 minutos); el resto sigue en la próxima.
-const MAX_IMPORT_PAGES = 3;
+const MAX_IMPORT_PAGES = 2;
 const MAX_CHANGE_PAGES = 5;
 const MAX_PUSH = 150;
 
@@ -773,6 +773,7 @@ export async function runQualificationsSync(): Promise<QualificationsSyncResult>
     // Los más antiguos primero: si una persona tiene varios, el más reciente queda vinculado al cliente.
     fresh.records.sort((a, b) => a.createdTime.localeCompare(b.createdTime));
     const linkedRecords = new Map(links.map((l) => [l.record_id, l.qualification_id]));
+    const pendingInserts: { id: string; rec: Rec; air: QualData; owner: string | null }[] = [];
     for (const rec of fresh.records) {
       // Ya vinculado (una ejecución anterior no alcanzó a marcarlo): solo se marca.
       const already = linkedRecords.get(rec.id);
@@ -810,35 +811,52 @@ export async function runQualificationsSync(): Promise<QualificationsSyncResult>
         continue;
       }
       // Cliente sin qualification → se le crea. Si ya tiene una vinculada, o no hay cliente → walk-in.
-      const owner = userId && !existing ? userId : null;
+      // Se guardan todas juntas al final del recorrido (mucho más rápido que una por una).
+      const owner = userId && !existing && !qualByUser.has(userId) ? userId : null;
+      const id = crypto.randomUUID();
+      pendingInserts.push({ id, rec, air, owner });
+      if (owner) qualByUser.set(owner, id);
+    }
+    for (const part of chunks(pendingInserts, 100)) {
       const inserted = await supabaseAdmin
         .from("qualifications")
-        .insert({ user_id: owner, data: air as Exclude<Json, null>, company_id: companyId })
-        .select("id,user_id,data,updated_at")
-        .single();
-      if (inserted.error || !inserted.data) {
-        const reason = (inserted.error?.message ?? "not created").slice(0, 120);
-        result.errors.push(`Record ${rec.id}: ${reason}`);
-        marks.push({ id: rec.id, fields: { [Q.webQualification]: `Error: ${reason}` } });
+        .insert(
+          part.map((n) => ({
+            id: n.id,
+            user_id: n.owner,
+            data: n.air as Exclude<Json, null>,
+            company_id: companyId,
+          })),
+        )
+        .select("id,updated_at");
+      if (inserted.error) {
+        const reason = inserted.error.message.slice(0, 120);
+        result.errors.push(`Import: ${reason}`);
+        for (const n of part) if (n.owner) qualByUser.delete(n.owner);
         continue;
       }
-      const q = { ...inserted.data, data: air } as Qual;
-      qualById.set(q.id, q);
-      if (owner) {
-        qualByUser.set(owner, q.id);
-        await supabaseAdmin
-          .from("company_clients")
-          .upsert(
-            { company_id: companyId, client_id: owner, source: "manual" },
-            { onConflict: "company_id,client_id", ignoreDuplicates: true },
-          );
-        result.linkedToClients += 1;
+      const updatedAt = new Map((inserted.data ?? []).map((r) => [r.id, r.updated_at]));
+      const owners = part.filter((n) => n.owner).map((n) => n.owner!);
+      if (owners.length)
+        await supabaseAdmin.from("company_clients").upsert(
+          owners.map((client_id) => ({ company_id: companyId, client_id, source: "manual" })),
+          { onConflict: "company_id,client_id", ignoreDuplicates: true },
+        );
+      for (const n of part) {
+        const q: Qual = {
+          id: n.id,
+          user_id: n.owner,
+          data: n.air,
+          updated_at: updatedAt.get(n.id) ?? null,
+        };
+        qualById.set(q.id, q);
+        const row = await linkRow(q.id, n.rec, n.air);
+        linkUpdates.push(row);
+        linkByQual.set(q.id, row);
+        marks.push({ id: n.rec.id, fields: { [Q.webQualification]: q.id } });
+        result.imported += 1;
+        if (n.owner) result.linkedToClients += 1;
       }
-      const row = await linkRow(q.id, rec, air);
-      linkUpdates.push(row);
-      linkByQual.set(q.id, row);
-      marks.push({ id: rec.id, fields: { [Q.webQualification]: q.id } });
-      result.imported += 1;
     }
     if (fresh.more) result.importPending = true;
     // Primero se guardan los vínculos y luego se marca Airtable, para no importar dos veces.
