@@ -34,11 +34,50 @@ export const CLIENT_STATUS_STYLES: Record<ClientStatus, string> = {
 };
 export const AGENT_ROLES = ["super_admin", "admin", "adviser", "manager"];
 const filterId = z.enum(["all", "unassigned"]).or(z.uuid());
+// Etapas de la tabla Leads de Airtable
+export const LEAD_STAGES = [
+  "No Contacted",
+  "Contacted",
+  "No Response",
+  "Intake",
+  "Pre-Qualified",
+  "Disqualified",
+  "Showing",
+  "Match",
+  "No Inventory",
+  "Search",
+  "Application",
+  "Rented",
+  "Closed",
+  "No Longer Interested",
+  "Later Move-In",
+] as const;
+export const ACCOUNT_LABELS = {
+  pending: "Pending activation",
+  activated: "Activated (from Airtable)",
+  web: "Registered on the website",
+} as const;
+const yesNo = z.enum(["all", "yes", "no"]).catch("all").default("all");
+const isoDay = z
+  .string()
+  .regex(/^(\d{4}-\d{2}-\d{2})?$/)
+  .catch("")
+  .default("");
 export const clientsFilters = z.object({
   search: z.string().trim().max(100).default(""),
   status: z.enum(["all", ...CLIENT_STATUSES]).default("all"),
   agent: filterId.default("all"),
   property: filterId.default("all"),
+  name: z.string().trim().max(100).catch("").default(""),
+  email: z.string().trim().max(254).catch("").default(""),
+  phone: z.string().trim().max(20).catch("").default(""),
+  from: isoDay,
+  to: isoDay,
+  qualification: yesNo,
+  application: yesNo,
+  showing: yesNo,
+  stage: z.enum(["all", "none", ...LEAD_STAGES]).catch("all").default("all"),
+  account: z.enum(["all", "pending", "activated", "web"]).catch("all").default("all"),
   page: z.coerce.number().int().min(1).max(100000).default(1),
 });
 export type ClientsFilters = z.infer<typeof clientsFilters>;
@@ -50,8 +89,60 @@ export const defaultClientsFilters: ClientsFilters = {
   status: "all",
   agent: "all",
   property: "all",
+  name: "",
+  email: "",
+  phone: "",
+  from: "",
+  to: "",
+  qualification: "all",
+  application: "all",
+  showing: "all",
+  stage: "all",
+  account: "all",
   page: 1,
 };
+// Filtros que se pueden agregar desde "Add filter" (la búsqueda general siempre está visible).
+export const CLIENT_FILTERS = [
+  { key: "status", label: "Status" },
+  { key: "agent", label: "Assigned agent" },
+  { key: "property", label: "Property of interest" },
+  { key: "name", label: "Name" },
+  { key: "email", label: "Email" },
+  { key: "phone", label: "Phone" },
+  { key: "registered", label: "Registered date" },
+  { key: "qualification", label: "Qualification" },
+  { key: "application", label: "Application" },
+  { key: "showing", label: "Showings" },
+  { key: "stage", label: "Airtable lead stage" },
+  { key: "account", label: "Account" },
+] as const;
+export type ClientFilterKey = (typeof CLIENT_FILTERS)[number]["key"];
+export function filterIsActive(key: ClientFilterKey, f: ClientsFilters) {
+  if (key === "registered") return Boolean(f.from || f.to);
+  const value = f[key];
+  return value !== defaultClientsFilters[key];
+}
+// Valores por defecto de un filtro (para quitarlo)
+export function clearFilter(key: ClientFilterKey, f: ClientsFilters): ClientsFilters {
+  if (key === "registered") return { ...f, from: "", to: "" };
+  return { ...f, [key]: defaultClientsFilters[key] };
+}
+// Columnas de la tabla que se pueden mostrar u ocultar
+export const CLIENT_COLUMNS = [
+  { key: "client", label: "Client", default: true },
+  { key: "email", label: "Email", default: true },
+  { key: "phone", label: "Phone", default: true },
+  { key: "status", label: "Status", default: true },
+  { key: "property", label: "Property of interest", default: true },
+  { key: "agent", label: "Assigned agent", default: true },
+  { key: "registered", label: "Registered", default: false },
+  { key: "stage", label: "Airtable lead stage", default: false },
+  { key: "account", label: "Account", default: false },
+  { key: "qualification", label: "Qualification", default: false },
+  { key: "application", label: "Application", default: false },
+  { key: "showings", label: "Showings", default: false },
+] as const;
+export type ClientColumnKey = (typeof CLIENT_COLUMNS)[number]["key"];
 export const assignmentInput = z.object({
   clientId: z.uuid(),
   agentId: z.uuid().nullable(),
@@ -91,6 +182,11 @@ export const clientRow = z.object({
     .nullable()
     .optional()
     .default(null),
+  created_at: z.string().nullable().optional().default(null),
+  showings_count: z.number().int().optional().default(0),
+  lead_stage: z.string().nullable().optional().default(null),
+  account: z.enum(["pending", "activated", "web"]).optional().default("web"),
+  phone_only: z.boolean().optional().default(false),
 });
 export const clientPage = z.object({ rows: z.array(clientRow), total: z.number().int().min(0) });
 export type ClientRow = z.infer<typeof clientRow>;

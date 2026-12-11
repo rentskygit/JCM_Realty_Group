@@ -1,4 +1,5 @@
 import { LeadsSyncPanel } from "@/components/admin/LeadsSyncPanel";
+import { ClientColumnsMenu, ClientFiltersBar } from "@/components/admin/ClientFiltersBar";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,8 +10,6 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
-  Search,
-  X,
   Eye,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,10 +20,10 @@ import { clientsQuery, agentsQuery, clientPropertiesQuery } from "@/lib/clients-
 import { assignClient, setClientProperty } from "@/lib/clients.functions";
 import {
   clientsFilters,
-  defaultClientsFilters,
-  CLIENT_STATUSES,
   CLIENT_STATUS_LABELS,
   CLIENT_STATUS_STYLES,
+  CLIENT_COLUMNS,
+  type ClientColumnKey,
   formatClientPhone,
   roleLabel,
   assignmentInput,
@@ -111,7 +110,28 @@ export function ClientsPage({
   const setProperty = useServerFn(setClientProperty);
   // Sin "clients_assign" (p. ej. Advisers) solo se puede cambiar la propiedad de interés.
   const canAssignAgent = hasModule("clients_assign");
-  const [draft, setDraft] = useState(filters);
+  // Columnas visibles (se recuerdan en este navegador)
+  const [columns, setColumns] = useState<ClientColumnKey[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("jcm.clients.columns") ?? "null") as unknown;
+      if (Array.isArray(saved)) {
+        const keys = CLIENT_COLUMNS.map((c) => c.key).filter((k) => saved.includes(k));
+        if (keys.length) return keys;
+      }
+    } catch {
+      /* sin almacenamiento: se usan las columnas por defecto */
+    }
+    return CLIENT_COLUMNS.filter((c) => c.default).map((c) => c.key);
+  });
+  function changeColumns(next: ClientColumnKey[]) {
+    setColumns(next);
+    try {
+      localStorage.setItem("jcm.clients.columns", JSON.stringify(next));
+    } catch {
+      /* ignorar */
+    }
+  }
+  const show = (key: ClientColumnKey) => columns.includes(key);
   const [selected, setSelected] = useState<ClientRow | null>(null);
   const [agentId, setAgentId] = useState("unassigned");
   const [propertyId, setPropertyId] = useState("unassigned");
@@ -151,98 +171,25 @@ export function ClientsPage({
       setSaving(false);
     }
   }
-  function apply() {
-    const parsed = clientsFilters.safeParse({ ...draft, page: 1 });
-    if (!parsed.success) {
-      toast.error("Please check the filters.");
-      return;
-    }
-    void navigate({ to: "/admin/clients", search: parsed.data });
-  }
   const pages = Math.max(1, Math.ceil(data.total / 20));
   return (
     <div>
       <h1 className="mb-8 text-3xl">Client Management</h1>
       <LeadsSyncPanel />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          apply();
+      <ClientFiltersBar
+        key={JSON.stringify({ ...filters, page: 0 })}
+        filters={filters}
+        agents={agents}
+        properties={properties}
+        onApply={(f) => {
+          const parsed = clientsFilters.safeParse(f);
+          if (!parsed.success) {
+            toast.error("Please check the filters.");
+            return;
+          }
+          void navigate({ to: "/admin/clients", search: parsed.data });
         }}
-        className="mb-8 border-y border-border py-6"
-      >
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="space-y-2">
-            <Label htmlFor="client-search">Search</Label>
-            <Input
-              id="client-search"
-              className="h-11"
-              maxLength={100}
-              placeholder="Name or email..."
-              value={draft.search}
-              onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
-            />
-          </div>
-          <FilterSelect
-            id="client-status"
-            label="Status"
-            value={draft.status}
-            onChange={(v) => setDraft((d) => ({ ...d, status: v as ClientsFilters["status"] }))}
-          >
-            <SelectItem value="all">All</SelectItem>
-            {CLIENT_STATUSES.map((v) => (
-              <SelectItem key={v} value={v}>
-                {CLIENT_STATUS_LABELS[v]}
-              </SelectItem>
-            ))}
-          </FilterSelect>
-          <FilterSelect
-            id="client-agent"
-            label="Agent"
-            value={draft.agent}
-            onChange={(v) => setDraft((d) => ({ ...d, agent: v }))}
-          >
-            <SelectItem value="all">All</SelectItem>
-            <SelectItem value="unassigned">Unassigned</SelectItem>
-            {agents.map((a) => (
-              <SelectItem key={a.id} value={a.id}>
-                {a.name || a.email} ({a.roles.map(roleLabel).join(", ")})
-              </SelectItem>
-            ))}
-          </FilterSelect>
-          <FilterSelect
-            id="client-property"
-            label="Property"
-            value={draft.property}
-            onChange={(v) => setDraft((d) => ({ ...d, property: v }))}
-          >
-            <SelectItem value="all">All</SelectItem>
-            <SelectItem value="unassigned">Unassigned</SelectItem>
-            {properties.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.address} — {p.unit_type}
-              </SelectItem>
-            ))}
-          </FilterSelect>
-        </div>
-        <div className="mt-5 flex gap-3">
-          <Button type="submit">
-            <Search />
-            Filter
-          </Button>
-          <Button
-            variant="outline"
-            type="button"
-            onClick={() => {
-              setDraft(defaultClientsFilters);
-              void navigate({ to: "/admin/clients", search: defaultClientsFilters });
-            }}
-          >
-            <X />
-            Clear
-          </Button>
-        </div>
-      </form>
+      />
       {view ? (
         <ClientView
           id={view}
@@ -250,9 +197,12 @@ export function ClientsPage({
         />
       ) : (
         <>
-          <div className="mb-5 flex items-center gap-3">
+          <div className="mb-5 flex flex-wrap items-center gap-3">
             <h2 className="text-xl">All clients</h2>
             <Badge variant="secondary">{data.total}</Badge>
+            <div className="ml-auto">
+              <ClientColumnsMenu visible={columns} onChange={changeColumns} />
+            </div>
           </div>
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-sm">
@@ -260,12 +210,7 @@ export function ClientsPage({
                 <tr>
                   {[
                     ...(allCompanies ? ["Company"] : []),
-                    "Client",
-                    "Email",
-                    "Phone",
-                    "Status",
-                    "Property of interest",
-                    "Assigned agent",
+                    ...CLIENT_COLUMNS.filter((c) => show(c.key)).map((c) => c.label),
                     "Actions",
                   ].map((v) => (
                     <th key={v} className="whitespace-nowrap p-4 font-medium">
@@ -276,43 +221,107 @@ export function ClientsPage({
               </thead>
               <tbody>
                 {data.rows.map((c) => (
-                  <tr key={`${c.id}-${c.company_id ?? "none"}`} className="border-b border-border last:border-0">
+                  <tr
+                    key={`${c.id}-${c.company_id ?? "none"}`}
+                    className="border-b border-border last:border-0"
+                  >
                     {allCompanies && (
                       <td className="p-4">
                         <CompanyCell name={c.company_name} />
                       </td>
                     )}
-                    <td className="p-4">
-                      <div className="flex min-w-40 items-center gap-3">
-                        <Initial name={c.name} />
-                        <span className="font-medium">{c.name || "—"}</span>
-                      </div>
-                    </td>
-                    <td className="max-w-56 break-all p-4">{c.email || "—"}</td>
-                    <td className="whitespace-nowrap p-4">{formatClientPhone(c.phone)}</td>
-                    <td className="p-4">
-                      <Badge variant="outline" className={statusStyles[c.status]}>
-                        {CLIENT_STATUS_LABELS[c.status]}
-                      </Badge>
-                      {c.status === "rented" && c.rented_property && (
-                        <p className="mt-1 max-w-48 truncate text-xs text-muted-foreground">
-                          {c.rented_property.address} — {c.rented_property.unit_type}
-                        </p>
-                      )}
-                    </td>
-                    <td className="min-w-44 p-4">
-                      {c.property ? `${c.property.address} — ${c.property.unit_type}` : "—"}
-                    </td>
-                    <td className="min-w-44 p-4">
-                      {c.agent ? (
-                        <div className="flex items-center gap-3">
-                          <Initial name={c.agent.name} />
-                          <span>{c.agent.name || "—"}</span>
+                    {show("client") && (
+                      <td className="p-4">
+                        <div className="flex min-w-40 items-center gap-3">
+                          <Initial name={c.name} />
+                          <span className="font-medium">{c.name || "—"}</span>
                         </div>
-                      ) : (
-                        <span className="text-muted-foreground">Not assigned</span>
-                      )}
-                    </td>
+                      </td>
+                    )}
+                    {show("email") && (
+                      <td className="max-w-56 break-all p-4">
+                        {c.phone_only ? (
+                          <span className="text-muted-foreground">Phone sign-in only</span>
+                        ) : (
+                          c.email || "—"
+                        )}
+                      </td>
+                    )}
+                    {show("phone") && (
+                      <td className="whitespace-nowrap p-4">{formatClientPhone(c.phone)}</td>
+                    )}
+                    {show("status") && (
+                      <td className="p-4">
+                        <Badge variant="outline" className={statusStyles[c.status]}>
+                          {CLIENT_STATUS_LABELS[c.status]}
+                        </Badge>
+                        {c.status === "rented" && c.rented_property && (
+                          <p className="mt-1 max-w-48 truncate text-xs text-muted-foreground">
+                            {c.rented_property.address} — {c.rented_property.unit_type}
+                          </p>
+                        )}
+                      </td>
+                    )}
+                    {show("property") && (
+                      <td className="min-w-44 p-4">
+                        {c.property ? `${c.property.address} — ${c.property.unit_type}` : "—"}
+                      </td>
+                    )}
+                    {show("agent") && (
+                      <td className="min-w-44 p-4">
+                        {c.agent ? (
+                          <div className="flex items-center gap-3">
+                            <Initial name={c.agent.name} />
+                            <span>{c.agent.name || "—"}</span>
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">Not assigned</span>
+                        )}
+                      </td>
+                    )}
+                    {show("registered") && (
+                      <td className="whitespace-nowrap p-4">
+                        {c.created_at
+                          ? new Date(c.created_at).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })
+                          : "—"}
+                      </td>
+                    )}
+                    {show("stage") && (
+                      <td className="whitespace-nowrap p-4">
+                        {c.lead_stage ?? (
+                          <span className="text-muted-foreground">Not in Airtable</span>
+                        )}
+                      </td>
+                    )}
+                    {show("account") && (
+                      <td className="p-4">
+                        <Badge
+                          variant="outline"
+                          className={
+                            c.account === "pending"
+                              ? "border-warning-border bg-warning text-warning-foreground"
+                              : ""
+                          }
+                        >
+                          {c.account === "pending"
+                            ? "Pending activation"
+                            : c.account === "activated"
+                              ? "Activated"
+                              : "Website"}
+                        </Badge>
+                      </td>
+                    )}
+                    {show("qualification") && (
+                      <td className="p-4">{c.qualification_id ? "Yes" : "No"}</td>
+                    )}
+                    {show("application") && (
+                      <td className="p-4">{c.application_id ? "Yes" : "No"}</td>
+                    )}
+                    {show("showings") && <td className="p-4 tabular-nums">{c.showings_count}</td>}
                     <td className="p-4">
                       <div className="flex gap-2">
                         <Button
@@ -372,7 +381,10 @@ export function ClientsPage({
                 ))}
                 {!data.rows.length && (
                   <tr>
-                    <td colSpan={allCompanies ? 8 : 7} className="p-12 text-center text-muted-foreground">
+                    <td
+                      colSpan={columns.length + (allCompanies ? 2 : 1)}
+                      className="p-12 text-center text-muted-foreground"
+                    >
                       No clients match the current filters.
                     </td>
                   </tr>

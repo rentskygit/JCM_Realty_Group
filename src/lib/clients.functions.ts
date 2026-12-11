@@ -24,16 +24,21 @@ export const listClients = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => clientsFilters.parse(v))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const result = await supabaseAdmin.rpc("list_clients_page", {
+    const { page, ...filters } = data;
+    const result = await supabaseAdmin.rpc("list_clients_page_v2", {
       p_actor: context.userId,
-      p_search: data.search,
-      p_status: data.status,
-      p_agent: data.agent,
-      p_property: data.property,
-      p_page: data.page,
+      p_filters: filters,
+      p_page: page,
       p_company: context.scope.companyId as unknown as string,
     });
-    if (result.error) throw new Error("Couldn't load clients.");
+    if (result.error) {
+      console.error("[clients] list failed:", result.error.code, result.error.message);
+      throw new Error(
+        result.error.code === "PGRST202"
+          ? "Run docs/sql/paso-25-filtros-clientes.sql in Supabase to turn on the new filters."
+          : "Couldn't load clients.",
+      );
+    }
     return clientPage.parse(result.data);
   });
 export const listAgents = createServerFn({ method: "POST" })

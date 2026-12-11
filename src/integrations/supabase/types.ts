@@ -1844,6 +1844,10 @@ export type Database = {
       is_staff:
         | { Args: Record<PropertyKey, never>; Returns: boolean }
         | { Args: { _uid: string }; Returns: boolean }
+      list_clients_page_v2: {
+        Args: { p_actor: string; p_company?: string; p_filters: Json; p_page?: number }
+        Returns: Json
+      }
       list_clients_page: {
         Args: {
           p_actor: string
