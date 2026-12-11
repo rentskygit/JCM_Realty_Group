@@ -33,7 +33,7 @@ use the editor.
 - Protected account pages live under a client-only pathless authenticated layout using getUser in beforeLoad; browser sessions cannot be read during SSR.
 - Keep TanStack Router for all navigation; the template does not support a second routing framework.
 - user_roles holds only the platform kind of account (super_admin, client, or a mirror/"staff" marker for company staff); staff roles and permissions come from company_members, company_roles and company_role_modules, so one company's roles never affect another.
-- Role catalogs and role-permission rows are readable only for the caller's assigned roles or verified Roles/Users module access; this prevents unrelated catalog enumeration without breaking delegated management.
+- Role, permission and module catalogs are limited to the caller's own access; Roles/Users managers also get the active company-module catalog, and platform modules stay Super Admin only.
 - The root AuthProvider loads verified roles and module permissions; SiteLayout uses one shared AdminLayout for administrators or page-bearing module access and suppresses public headers, while property/category operations retain the administrator-only middleware.
 - Keep the administrator sidebar in the shared sticky flex layout on desktop and a hamburger drawer on mobile; this reserves content width without covering pages, and the Administration label appears only on admin URLs.
 - Property deletion removes the database row before media cleanup, reports cleanup failures, and preserves shared or external files to avoid deleting other listings' photos.
