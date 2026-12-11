@@ -123,6 +123,7 @@ export const getClientOverview = createServerFn({ method: "POST" })
       qualification_id: qualification.data?.id ?? null,
       application_id: application.data?.id ?? null,
       agent: agent.data?.name ?? null,
+      property_id: p.property_of_interest_id ?? null,
       property: property.data
         ? `${property.data.address} — ${property.data.unit_type}${property.data.city ? `, ${property.data.city}` : ""}`
         : null,
@@ -353,7 +354,9 @@ export const listRentableProperties = createServerFn({ method: "POST" })
       .select("id,address,unit_type,city,status")
       .in("status", ["active", "rented"])
       .order("address");
-    if (context.scope.companyId) query = query.eq("company_id", context.scope.companyId);
+    const { isOperatorCompany } = await import("@/lib/company-scope.server");
+    if (context.scope.companyId && !(await isOperatorCompany(context.scope.companyId)))
+      query = query.eq("company_id", context.scope.companyId);
     const { data, error } = await query;
     if (error) throw new Error("Couldn't load properties.");
     return data ?? [];

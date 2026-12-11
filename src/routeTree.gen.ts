@@ -27,9 +27,11 @@ import { Route as ApartmentsSlugRouteImport } from './routes/apartments.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminApplicationsRouteImport } from './routes/_authenticated/admin.applications'
 import { Route as AuthenticatedAdminAuditLogRouteImport } from './routes/_authenticated/admin.audit-log'
-import { Route as AuthenticatedAdminCompaniesRouteImport } from './routes/_authenticated/admin.companies'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin.categories'
 import { Route as AuthenticatedAdminClientsRouteImport } from './routes/_authenticated/admin.clients'
+import { Route as AuthenticatedAdminCompaniesRouteImport } from './routes/_authenticated/admin.companies'
+import { Route as AuthenticatedAdminCompanyActivityRouteImport } from './routes/_authenticated/admin.company-activity'
+import { Route as AuthenticatedAdminOwnerReviewsRouteImport } from './routes/_authenticated/admin.owner-reviews'
 import { Route as AuthenticatedAdminPropertiesRouteImport } from './routes/_authenticated/admin.properties'
 import { Route as AuthenticatedAdminQualificationsRouteImport } from './routes/_authenticated/admin.qualifications'
 import { Route as AuthenticatedAdminRolesRouteImport } from './routes/_authenticated/admin.roles'
@@ -48,6 +50,8 @@ import { Route as AuthenticatedAdminApplicationsNewRouteImport } from './routes/
 import { Route as AuthenticatedAdminCategoriesIndexRouteImport } from './routes/_authenticated/admin.categories.index'
 import { Route as AuthenticatedAdminCategoriesNewRouteImport } from './routes/_authenticated/admin.categories.new'
 import { Route as AuthenticatedAdminClientsIdRouteImport } from './routes/_authenticated/admin.clients_.$id'
+import { Route as AuthenticatedAdminCompaniesIdRouteImport } from './routes/_authenticated/admin.companies_.$id'
+import { Route as AuthenticatedAdminOwnerReviewsIdRouteImport } from './routes/_authenticated/admin.owner-reviews_.$id'
 import { Route as AuthenticatedAdminPropertiesIndexRouteImport } from './routes/_authenticated/admin.properties.index'
 import { Route as AuthenticatedAdminPropertiesNewRouteImport } from './routes/_authenticated/admin.properties.new'
 import { Route as AuthenticatedAdminQualificationsIndexRouteImport } from './routes/_authenticated/admin.qualifications.index'
@@ -171,39 +175,22 @@ const AuthenticatedAdminClientsRoute =
     path: '/clients',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminPropertiesRoute =
-  AuthenticatedAdminPropertiesRouteImport.update({
-    id: '/properties',
-    path: '/properties',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminQualificationsRoute =
-  AuthenticatedAdminQualificationsRouteImport.update({
-    id: '/qualifications',
-    path: '/qualifications',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminRolesRoute = AuthenticatedAdminRolesRouteImport.update({
-  id: '/roles',
-  path: '/roles',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
 const AuthenticatedAdminCompaniesRoute =
   AuthenticatedAdminCompaniesRouteImport.update({
     id: '/companies',
     path: '/companies',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminCategoriesRoute =
-  AuthenticatedAdminCategoriesRouteImport.update({
-    id: '/categories',
-    path: '/categories',
+const AuthenticatedAdminCompanyActivityRoute =
+  AuthenticatedAdminCompanyActivityRouteImport.update({
+    id: '/company-activity',
+    path: '/company-activity',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminClientsRoute =
-  AuthenticatedAdminClientsRouteImport.update({
-    id: '/clients',
-    path: '/clients',
+const AuthenticatedAdminOwnerReviewsRoute =
+  AuthenticatedAdminOwnerReviewsRouteImport.update({
+    id: '/owner-reviews',
+    path: '/owner-reviews',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminPropertiesRoute =
@@ -310,6 +297,18 @@ const AuthenticatedAdminClientsIdRoute =
   AuthenticatedAdminClientsIdRouteImport.update({
     id: '/clients_/$id',
     path: '/clients/$id',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminCompaniesIdRoute =
+  AuthenticatedAdminCompaniesIdRouteImport.update({
+    id: '/companies_/$id',
+    path: '/companies/$id',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminOwnerReviewsIdRoute =
+  AuthenticatedAdminOwnerReviewsIdRouteImport.update({
+    id: '/owner-reviews_/$id',
+    path: '/owner-reviews/$id',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminPropertiesIndexRoute =
@@ -432,9 +431,11 @@ export interface FileRoutesByFullPath {
   '/apartments/': typeof ApartmentsIndexRoute
   '/admin/applications': typeof AuthenticatedAdminApplicationsRouteWithChildren
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
-  '/admin/companies': typeof AuthenticatedAdminCompaniesRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
+  '/admin/companies': typeof AuthenticatedAdminCompaniesRoute
+  '/admin/company-activity': typeof AuthenticatedAdminCompanyActivityRoute
+  '/admin/owner-reviews': typeof AuthenticatedAdminOwnerReviewsRoute
   '/admin/properties': typeof AuthenticatedAdminPropertiesRouteWithChildren
   '/admin/qualifications': typeof AuthenticatedAdminQualificationsRouteWithChildren
   '/admin/roles': typeof AuthenticatedAdminRolesRoute
@@ -452,6 +453,8 @@ export interface FileRoutesByFullPath {
   '/admin/applications/new': typeof AuthenticatedAdminApplicationsNewRoute
   '/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/admin/clients/$id': typeof AuthenticatedAdminClientsIdRoute
+  '/admin/companies/$id': typeof AuthenticatedAdminCompaniesIdRoute
+  '/admin/owner-reviews/$id': typeof AuthenticatedAdminOwnerReviewsIdRoute
   '/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
   '/admin/qualifications/$id': typeof AuthenticatedAdminQualificationsIdRouteWithChildren
   '/admin/qualifications/new': typeof AuthenticatedAdminQualificationsNewRoute
@@ -484,8 +487,10 @@ export interface FileRoutesByTo {
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/apartments': typeof ApartmentsIndexRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
-  '/admin/companies': typeof AuthenticatedAdminCompaniesRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
+  '/admin/companies': typeof AuthenticatedAdminCompaniesRoute
+  '/admin/company-activity': typeof AuthenticatedAdminCompanyActivityRoute
+  '/admin/owner-reviews': typeof AuthenticatedAdminOwnerReviewsRoute
   '/admin/roles': typeof AuthenticatedAdminRolesRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/applications/new': typeof AuthenticatedApplicationsNewRoute
@@ -497,6 +502,8 @@ export interface FileRoutesByTo {
   '/admin/applications/new': typeof AuthenticatedAdminApplicationsNewRoute
   '/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/admin/clients/$id': typeof AuthenticatedAdminClientsIdRoute
+  '/admin/companies/$id': typeof AuthenticatedAdminCompaniesIdRoute
+  '/admin/owner-reviews/$id': typeof AuthenticatedAdminOwnerReviewsIdRoute
   '/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
   '/admin/qualifications/new': typeof AuthenticatedAdminQualificationsNewRoute
   '/admin/showings/$userId': typeof AuthenticatedAdminShowingsUserIdRoute
@@ -535,9 +542,11 @@ export interface FileRoutesById {
   '/apartments/': typeof ApartmentsIndexRoute
   '/_authenticated/admin/applications': typeof AuthenticatedAdminApplicationsRouteWithChildren
   '/_authenticated/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
-  '/_authenticated/admin/companies': typeof AuthenticatedAdminCompaniesRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
   '/_authenticated/admin/clients': typeof AuthenticatedAdminClientsRoute
+  '/_authenticated/admin/companies': typeof AuthenticatedAdminCompaniesRoute
+  '/_authenticated/admin/company-activity': typeof AuthenticatedAdminCompanyActivityRoute
+  '/_authenticated/admin/owner-reviews': typeof AuthenticatedAdminOwnerReviewsRoute
   '/_authenticated/admin/properties': typeof AuthenticatedAdminPropertiesRouteWithChildren
   '/_authenticated/admin/qualifications': typeof AuthenticatedAdminQualificationsRouteWithChildren
   '/_authenticated/admin/roles': typeof AuthenticatedAdminRolesRoute
@@ -555,6 +564,8 @@ export interface FileRoutesById {
   '/_authenticated/admin/applications/new': typeof AuthenticatedAdminApplicationsNewRoute
   '/_authenticated/admin/categories/new': typeof AuthenticatedAdminCategoriesNewRoute
   '/_authenticated/admin/clients_/$id': typeof AuthenticatedAdminClientsIdRoute
+  '/_authenticated/admin/companies_/$id': typeof AuthenticatedAdminCompaniesIdRoute
+  '/_authenticated/admin/owner-reviews_/$id': typeof AuthenticatedAdminOwnerReviewsIdRoute
   '/_authenticated/admin/properties/new': typeof AuthenticatedAdminPropertiesNewRoute
   '/_authenticated/admin/qualifications/$id': typeof AuthenticatedAdminQualificationsIdRouteWithChildren
   '/_authenticated/admin/qualifications/new': typeof AuthenticatedAdminQualificationsNewRoute
@@ -594,9 +605,11 @@ export interface FileRouteTypes {
     | '/apartments/'
     | '/admin/applications'
     | '/admin/audit-log'
-    | '/admin/companies'
     | '/admin/categories'
     | '/admin/clients'
+    | '/admin/companies'
+    | '/admin/company-activity'
+    | '/admin/owner-reviews'
     | '/admin/properties'
     | '/admin/qualifications'
     | '/admin/roles'
@@ -614,6 +627,8 @@ export interface FileRouteTypes {
     | '/admin/applications/new'
     | '/admin/categories/new'
     | '/admin/clients/$id'
+    | '/admin/companies/$id'
+    | '/admin/owner-reviews/$id'
     | '/admin/properties/new'
     | '/admin/qualifications/$id'
     | '/admin/qualifications/new'
@@ -646,8 +661,10 @@ export interface FileRouteTypes {
     | '/apartments/$slug'
     | '/apartments'
     | '/admin/audit-log'
-    | '/admin/companies'
     | '/admin/clients'
+    | '/admin/companies'
+    | '/admin/company-activity'
+    | '/admin/owner-reviews'
     | '/admin/roles'
     | '/admin/users'
     | '/applications/new'
@@ -659,6 +676,8 @@ export interface FileRouteTypes {
     | '/admin/applications/new'
     | '/admin/categories/new'
     | '/admin/clients/$id'
+    | '/admin/companies/$id'
+    | '/admin/owner-reviews/$id'
     | '/admin/properties/new'
     | '/admin/qualifications/new'
     | '/admin/showings/$userId'
@@ -696,9 +715,11 @@ export interface FileRouteTypes {
     | '/apartments/'
     | '/_authenticated/admin/applications'
     | '/_authenticated/admin/audit-log'
-    | '/_authenticated/admin/companies'
     | '/_authenticated/admin/categories'
     | '/_authenticated/admin/clients'
+    | '/_authenticated/admin/companies'
+    | '/_authenticated/admin/company-activity'
+    | '/_authenticated/admin/owner-reviews'
     | '/_authenticated/admin/properties'
     | '/_authenticated/admin/qualifications'
     | '/_authenticated/admin/roles'
@@ -716,6 +737,8 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/applications/new'
     | '/_authenticated/admin/categories/new'
     | '/_authenticated/admin/clients_/$id'
+    | '/_authenticated/admin/companies_/$id'
+    | '/_authenticated/admin/owner-reviews_/$id'
     | '/_authenticated/admin/properties/new'
     | '/_authenticated/admin/qualifications/$id'
     | '/_authenticated/admin/qualifications/new'
@@ -875,13 +898,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAuditLogRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/companies': {
-      id: '/_authenticated/admin/companies'
-      path: '/companies'
-      fullPath: '/admin/companies'
-      preLoaderRoute: typeof AuthenticatedAdminCompaniesRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
     '/_authenticated/admin/categories': {
       id: '/_authenticated/admin/categories'
       path: '/categories'
@@ -894,6 +910,27 @@ declare module '@tanstack/react-router' {
       path: '/clients'
       fullPath: '/admin/clients'
       preLoaderRoute: typeof AuthenticatedAdminClientsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/companies': {
+      id: '/_authenticated/admin/companies'
+      path: '/companies'
+      fullPath: '/admin/companies'
+      preLoaderRoute: typeof AuthenticatedAdminCompaniesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/company-activity': {
+      id: '/_authenticated/admin/company-activity'
+      path: '/company-activity'
+      fullPath: '/admin/company-activity'
+      preLoaderRoute: typeof AuthenticatedAdminCompanyActivityRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/owner-reviews': {
+      id: '/_authenticated/admin/owner-reviews'
+      path: '/owner-reviews'
+      fullPath: '/admin/owner-reviews'
+      preLoaderRoute: typeof AuthenticatedAdminOwnerReviewsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/properties': {
@@ -1020,6 +1057,20 @@ declare module '@tanstack/react-router' {
       path: '/clients/$id'
       fullPath: '/admin/clients/$id'
       preLoaderRoute: typeof AuthenticatedAdminClientsIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/companies_/$id': {
+      id: '/_authenticated/admin/companies_/$id'
+      path: '/companies/$id'
+      fullPath: '/admin/companies/$id'
+      preLoaderRoute: typeof AuthenticatedAdminCompaniesIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/owner-reviews_/$id': {
+      id: '/_authenticated/admin/owner-reviews_/$id'
+      path: '/owner-reviews/$id'
+      fullPath: '/admin/owner-reviews/$id'
+      preLoaderRoute: typeof AuthenticatedAdminOwnerReviewsIdRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/properties/': {
@@ -1282,9 +1333,11 @@ const AuthenticatedAdminShowingsRouteWithChildren =
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminApplicationsRoute: typeof AuthenticatedAdminApplicationsRouteWithChildren
   AuthenticatedAdminAuditLogRoute: typeof AuthenticatedAdminAuditLogRoute
-  AuthenticatedAdminCompaniesRoute: typeof AuthenticatedAdminCompaniesRoute
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRouteWithChildren
   AuthenticatedAdminClientsRoute: typeof AuthenticatedAdminClientsRoute
+  AuthenticatedAdminCompaniesRoute: typeof AuthenticatedAdminCompaniesRoute
+  AuthenticatedAdminCompanyActivityRoute: typeof AuthenticatedAdminCompanyActivityRoute
+  AuthenticatedAdminOwnerReviewsRoute: typeof AuthenticatedAdminOwnerReviewsRoute
   AuthenticatedAdminPropertiesRoute: typeof AuthenticatedAdminPropertiesRouteWithChildren
   AuthenticatedAdminQualificationsRoute: typeof AuthenticatedAdminQualificationsRouteWithChildren
   AuthenticatedAdminRolesRoute: typeof AuthenticatedAdminRolesRoute
@@ -1292,16 +1345,21 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminClientsIdRoute: typeof AuthenticatedAdminClientsIdRoute
+  AuthenticatedAdminCompaniesIdRoute: typeof AuthenticatedAdminCompaniesIdRoute
+  AuthenticatedAdminOwnerReviewsIdRoute: typeof AuthenticatedAdminOwnerReviewsIdRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminApplicationsRoute:
     AuthenticatedAdminApplicationsRouteWithChildren,
   AuthenticatedAdminAuditLogRoute: AuthenticatedAdminAuditLogRoute,
-  AuthenticatedAdminCompaniesRoute: AuthenticatedAdminCompaniesRoute,
   AuthenticatedAdminCategoriesRoute:
     AuthenticatedAdminCategoriesRouteWithChildren,
   AuthenticatedAdminClientsRoute: AuthenticatedAdminClientsRoute,
+  AuthenticatedAdminCompaniesRoute: AuthenticatedAdminCompaniesRoute,
+  AuthenticatedAdminCompanyActivityRoute:
+    AuthenticatedAdminCompanyActivityRoute,
+  AuthenticatedAdminOwnerReviewsRoute: AuthenticatedAdminOwnerReviewsRoute,
   AuthenticatedAdminPropertiesRoute:
     AuthenticatedAdminPropertiesRouteWithChildren,
   AuthenticatedAdminQualificationsRoute:
@@ -1311,6 +1369,8 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedAdminClientsIdRoute: AuthenticatedAdminClientsIdRoute,
+  AuthenticatedAdminCompaniesIdRoute: AuthenticatedAdminCompaniesIdRoute,
+  AuthenticatedAdminOwnerReviewsIdRoute: AuthenticatedAdminOwnerReviewsIdRoute,
 }
 
 const AuthenticatedAdminRouteWithChildren =

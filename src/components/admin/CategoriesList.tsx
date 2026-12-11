@@ -18,7 +18,8 @@ import { CompanyCell } from "@/components/admin/CompanySwitcher";
 export function CategoriesList() {
   const { data: categories } = useSuspenseQuery(adminCategoriesQuery);
   const queryClient = useQueryClient();
-  const allCompanies = useAllCompanies();
+  // Categorías compartidas (de JCM): la columna Company solo aparece si hubiera de varias compañías.
+  const allCompanies = useAllCompanies() && categories.some((category) => category.company_name);
   const removeCategory = useServerFn(deleteAdminCategory);
   const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
   const deletion = useMutation({
@@ -46,7 +47,9 @@ export function CategoriesPending() {
   return <div role="status" aria-label="Loading categories"><Skeleton className="h-9 w-48" /><Skeleton className="mt-7 h-72 w-full" /></div>;
 }
 
-export function CategoryPageError({ reset }: { reset: () => void }) {
+export function CategoryPageError({ error, reset }: { error?: unknown; reset: () => void }) {
   const router = useRouter();
-  return <div role="alert"><h1 className="text-2xl">Couldn't load categories</h1><Button className="mt-6" onClick={async () => { await router.invalidate(); reset(); }}>Try again</Button></div>;
+  // Muestra el detalle (sin datos sensibles) para poder diagnosticar.
+  const detail = error instanceof Error && error.message !== "Couldn't load categories." ? error.message : null;
+  return <div role="alert"><h1 className="text-2xl">Couldn't load categories</h1>{detail && <p className="mt-2 text-sm text-muted-foreground">{detail}</p>}<Button className="mt-6" onClick={async () => { await router.invalidate(); reset(); }}>Try again</Button></div>;
 }

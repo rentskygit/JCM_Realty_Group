@@ -339,6 +339,7 @@ export type Database = {
           created_by: string | null
           email: string | null
           id: string
+          is_operator: boolean
           logo_path: string | null
           name: string
           phone: string | null
@@ -359,6 +360,7 @@ export type Database = {
           created_by?: string | null
           email?: string | null
           id?: string
+          is_operator?: boolean
           logo_path?: string | null
           name: string
           phone?: string | null
@@ -378,6 +380,7 @@ export type Database = {
           created_by?: string | null
           email?: string | null
           id?: string
+          is_operator?: boolean
           logo_path?: string | null
           name?: string
           phone?: string | null
@@ -595,6 +598,7 @@ export type Database = {
           key: string
           name: string
           parent_key: string | null
+          partner_allowed: boolean
           path: string | null
           platform_only: boolean
           show_in_menu: boolean
@@ -610,6 +614,7 @@ export type Database = {
           key: string
           name: string
           parent_key?: string | null
+          partner_allowed?: boolean
           path?: string | null
           platform_only?: boolean
           show_in_menu?: boolean
@@ -624,6 +629,7 @@ export type Database = {
           key?: string
           name?: string
           parent_key?: string | null
+          partner_allowed?: boolean
           path?: string | null
           platform_only?: boolean
           show_in_menu?: boolean
@@ -899,6 +905,91 @@ export type Database = {
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_applications: {
+        Row: {
+          application_id: string | null
+          client_id: string
+          company_id: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          jcm_note: string | null
+          owner_note: string | null
+          property_id: string
+          sent_at: string
+          sent_by: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          application_id?: string | null
+          client_id: string
+          company_id: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          jcm_note?: string | null
+          owner_note?: string | null
+          property_id: string
+          sent_at?: string
+          sent_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          application_id?: string | null
+          client_id?: string
+          company_id?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          jcm_note?: string | null
+          owner_note?: string | null
+          property_id?: string
+          sent_at?: string
+          sent_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_applications_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_applications_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_applications_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_applications_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_applications_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1524,6 +1615,24 @@ export type Database = {
         }
         Returns: string
       }
+      decide_property_application: {
+        Args: { p_actor: string; p_decision: string; p_id: string; p_note: string }
+        Returns: undefined
+      }
+      operator_company: { Args: Record<PropertyKey, never>; Returns: string }
+      save_company_with_owner: {
+        Args: { p_actor: string; p_data: Json; p_id: string; p_owner: string }
+        Returns: string
+      }
+      send_property_application: {
+        Args: { p_actor: string; p_client: string; p_note: string; p_property: string }
+        Returns: string
+      }
+      withdraw_property_application: {
+        Args: { p_actor: string; p_id: string }
+        Returns: undefined
+      }
+      work_company: { Args: { _property: string }; Returns: string }
       save_company: {
         Args: { p_actor: string; p_data: Json; p_id: string }
         Returns: string

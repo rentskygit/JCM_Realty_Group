@@ -16,7 +16,9 @@ export const getPropertyForm = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid().nullable() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { companyScope, assertPropertyInScope } = await import("@/lib/company-scope.server");
+    const { companyScope, assertPropertyInScope, categoryCompany } = await import(
+      "@/lib/company-scope.server"
+    );
     const scope = await companyScope(context.userId);
     // Editing: the property's company. Creating: the caller's company (Super Admin in
     // "All companies" picks one in the form).
@@ -25,7 +27,9 @@ export const getPropertyForm = createServerFn({ method: "POST" })
       .from("property_categories")
       .select("id,name,is_active,company_id")
       .order("sort_order");
-    if (companyId) categoryQuery = categoryQuery.eq("company_id", companyId);
+    // Categorías únicas para todas las compañías (las define JCM).
+    const categoriesOf = await categoryCompany(companyId);
+    if (categoriesOf) categoryQuery = categoryQuery.eq("company_id", categoriesOf);
     const companies =
       !companyId && scope.platform
         ? ((await context.supabase.from("companies").select("id,name").order("name")).data ?? [])
@@ -125,7 +129,7 @@ export const savePropertyForm = createServerFn({ method: "POST" })
         .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { companyScope, assertPropertyInScope, auditPlatform } = await import(
+    const { companyScope, assertPropertyInScope, auditPlatform, categoryCompany } = await import(
       "@/lib/company-scope.server"
     );
     const scope = await companyScope(context.userId);
@@ -139,7 +143,10 @@ export const savePropertyForm = createServerFn({ method: "POST" })
       companyId = chosen;
     }
     const [categories, options] = await Promise.all([
-      context.supabase.from("property_categories").select("id").eq("company_id", companyId),
+      context.supabase
+        .from("property_categories")
+        .select("id")
+        .eq("company_id", (await categoryCompany(companyId)) ?? companyId),
       context.supabase.from("property_options").select("id,name,group_name,is_active"),
     ]);
     if (categories.error || options.error)

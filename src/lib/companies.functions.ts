@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AUDIT_PAGE_SIZE, auditFilters } from "@/lib/audit";
+import { companyFormInput } from "@/lib/company-form";
 
 // Who the caller is on the platform: their company, or (Super Admin) every company to choose from.
 export const getCompanyContext = createServerFn({ method: "POST" })
@@ -108,32 +109,15 @@ async function requirePlatform(userId: string) {
   return supabaseAdmin;
 }
 
-export const companyInput = z.object({
-  id: z.uuid().nullable(),
-  name: z.string().trim().min(1, "Enter the company name.").max(200),
-  type: z.enum(["owner", "property_manager", "brokerage"]),
-  status: z.enum(["pending", "active", "suspended"]),
-  email: z.union([z.literal(""), z.email("Enter a valid email.").max(254)]),
-  phone: z.string().trim().max(32),
-  website: z.string().trim().max(300),
-  address: z.string().trim().max(200),
-  city: z.string().trim().max(100),
-  state: z.string().trim().max(50),
-  zip_code: z.string().trim().max(20),
-});
-export type CompanyInput = z.infer<typeof companyInput>;
+const companyColumns =
+  "id,name,slug,type,status,email,phone,website,address,city,state,zip_code,is_operator,created_at";
 
 export const listCompanies = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await requirePlatform(context.userId);
     const [companies, members, properties] = await Promise.all([
-      db
-        .from("companies")
-        .select(
-          "id,name,slug,type,status,email,phone,website,address,city,state,zip_code,created_at",
-        )
-        .order("name"),
+      db.from("companies").select(companyColumns).order("name"),
       db
         .from("company_members")
         .select("company_id,user_id,role,is_owner,status,person:profiles(name,email)"),
@@ -161,69 +145,110 @@ export const listCompanies = createServerFn({ method: "POST" })
     });
   });
 
+// Todos los usuarios registrados (menos Super Admin) con la empresa a la que pertenecen.
+export const listOwnerCandidates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await requirePlatform(context.userId);
+    const people: { id: string; name: string | null; email: string | null }[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const page = await db
+        .from("profiles")
+        .select("id,name,email")
+        .order("name")
+        .order("id")
+        .range(offset, offset + 999);
+      if (page.error) throw new Error("Couldn't load users.");
+      people.push(...page.data);
+      if (page.data.length < 1000) break;
+    }
+    const [supers, members] = await Promise.all([
+      db.from("user_roles").select("user_id").eq("role", "super_admin"),
+      db.from("company_members").select("user_id,company_id,is_owner,role,company:companies(name)"),
+    ]);
+    if (supers.error || members.error) throw new Error("Couldn't load users.");
+    const excluded = new Set(supers.data.map((r) => r.user_id));
+    const membership = new Map(members.data.map((m) => [m.user_id, m]));
+    return people
+      .filter((p) => !excluded.has(p.id))
+      .map((p) => {
+        const m = membership.get(p.id);
+        return {
+          id: p.id,
+          name: p.name || p.email || "User",
+          email: p.email,
+          companyId: m?.company_id ?? null,
+          companyName: m?.company?.name ?? null,
+          isOwner: m?.is_owner ?? false,
+          role: m?.role ?? null,
+        };
+      });
+  });
+
 export const saveCompany = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => companyInput.parse(v))
+  .inputValidator((v: unknown) => companyFormInput.parse(v))
   .handler(async ({ context, data }) => {
     const db = await requirePlatform(context.userId);
-    const { id, ...fields } = data;
-    const result = await db.rpc("save_company", {
+    const { id, ownerId, ...fields } = data;
+    const website =
+      fields.website && !/^https?:\/\//i.test(fields.website)
+        ? `https://${fields.website}`
+        : fields.website;
+    const result = await db.rpc("save_company_with_owner", {
       p_actor: context.userId,
       p_id: id as unknown as string,
-      p_data: fields,
+      p_data: { ...fields, website, state: fields.state.toUpperCase() },
+      p_owner: ownerId as unknown as string,
     });
     if (result.error) {
       throw new Error(
         result.error.code === "PGRST202"
-          ? "Companies aren't set up yet: run docs/sql/paso-18-crear-empresas.sql in Supabase."
+          ? "Companies aren't set up yet: run docs/sql/paso-19-jcm-operador.sql in Supabase."
           : result.error.message,
       );
     }
     return { id: result.data as string };
   });
 
-// Usuarios que se pueden asignar como dueños (no Super Admin), con su empresa actual.
-export const searchCompanyOwners = createServerFn({ method: "POST" })
+// Ficha completa de una empresa: datos, dueño, equipo y propiedades.
+export const getCompanyDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ query: z.string().trim().max(100) }).parse(v))
+  .inputValidator((v: unknown) => z.object({ id: z.uuid() }).parse(v))
   .handler(async ({ context, data }) => {
     const db = await requirePlatform(context.userId);
-    const term = data.query.replace(/[%_,()]/g, "");
-    if (term.length < 2) return [];
-    const people = await db
-      .from("profiles")
-      .select("id,name,email")
-      .or(`name.ilike.%${term}%,email.ilike.%${term}%`)
-      .order("name")
-      .limit(20);
-    const ids = (people.data ?? []).map((p) => p.id);
-    if (!ids.length) return [];
-    const [supers, members] = await Promise.all([
-      db.from("user_roles").select("user_id").eq("role", "super_admin").in("user_id", ids),
-      db.from("company_members").select("user_id,company:companies(name)").in("user_id", ids),
+    const [company, members, properties] = await Promise.all([
+      db
+        .from("companies")
+        .select(`${companyColumns},created_by,updated_at`)
+        .eq("id", data.id)
+        .maybeSingle(),
+      db
+        .from("company_members")
+        .select("user_id,role,is_owner,status,created_at,person:profiles(name,email,phone)")
+        .eq("company_id", data.id)
+        .order("is_owner", { ascending: false }),
+      db
+        .from("properties")
+        .select("id,address,unit_type,city,state,rent,status,views_count,created_at")
+        .eq("company_id", data.id)
+        .order("created_at", { ascending: false }),
     ]);
-    const excluded = new Set((supers.data ?? []).map((r) => r.user_id));
-    const company = new Map((members.data ?? []).map((m) => [m.user_id, m.company?.name ?? null]));
-    return (people.data ?? [])
-      .filter((p) => !excluded.has(p.id))
-      .map((p) => ({
-        id: p.id,
-        name: p.name || p.email || "User",
-        email: p.email,
-        company: company.get(p.id) ?? null,
-      }));
-  });
-
-export const setCompanyOwner = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ companyId: z.uuid(), userId: z.uuid() }).parse(v))
-  .handler(async ({ context, data }) => {
-    const db = await requirePlatform(context.userId);
-    const result = await db.rpc("set_company_owner", {
-      p_actor: context.userId,
-      p_company: data.companyId,
-      p_user: data.userId,
-    });
-    if (result.error) throw new Error(result.error.message);
-    return true;
+    if (company.error || members.error || properties.error)
+      throw new Error("Couldn't load the company.");
+    if (!company.data) throw new Error("Company not found.");
+    return {
+      company: company.data,
+      members: members.data.map((m) => ({
+        id: m.user_id,
+        name: m.person?.name || m.person?.email || "User",
+        email: m.person?.email ?? null,
+        phone: m.person?.phone ?? null,
+        role: m.role,
+        isOwner: m.is_owner,
+        status: m.status,
+        since: m.created_at,
+      })),
+      properties: properties.data,
+    };
   });

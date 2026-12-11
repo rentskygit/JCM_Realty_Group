@@ -21,6 +21,8 @@ import {
   Briefcase,
   KeyRound,
   ScrollText,
+  ClipboardCheck,
+  Activity,
   type LucideIcon,
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -45,7 +47,9 @@ type NavPath =
   | "/admin/users"
   | "/admin/roles"
   | "/admin/audit-log"
-  | "/admin/companies";
+  | "/admin/companies"
+  | "/admin/owner-reviews"
+  | "/admin/company-activity";
 type NavItem = { title: string; to: NavPath; Icon: LucideIcon };
 type NavGroup = { key: string; title: string; Icon: LucideIcon; items: NavItem[] };
 
@@ -79,6 +83,16 @@ const groups: NavGroup[] = [
     ],
   },
   {
+    // Compañías socias: revisar aplicaciones de sus propiedades y ver su trazabilidad.
+    key: "owner",
+    title: "Owner portal",
+    Icon: ClipboardCheck,
+    items: [
+      { title: "Application reviews", to: "/admin/owner-reviews", Icon: FileCheck2 },
+      { title: "Company activity", to: "/admin/company-activity", Icon: Activity },
+    ],
+  },
+  {
     key: "access",
     title: "Access control",
     Icon: KeyRound,
@@ -108,6 +122,8 @@ const prefixActive = new Set<string>([
   "/admin/qualifications",
   "/admin/applications",
   "/admin/showings",
+  "/admin/companies",
+  "/admin/owner-reviews",
 ]);
 
 const GROUPS_KEY = "jcm.adminNav.groups";
@@ -130,7 +146,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const allowed = (item: NavItem) =>
     !item.to.startsWith("/admin/") ||
     superAdmin ||
-    (!platformOnly.has(item.to) && modules.includes(item.to.slice(7)));
+    (!platformOnly.has(item.to) && modules.includes(item.to.slice(7).replace(/-/g, "_")));
   const visibleGroups = groups
     .map((g) => ({ ...g, items: g.items.filter(allowed) }))
     .filter((g) => g.items.length > 0);

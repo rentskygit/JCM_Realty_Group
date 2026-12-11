@@ -138,3 +138,36 @@ export async function clientCompanyNames(scope: CompanyScope, clientIds: (string
   }
   return out;
 }
+
+// JCM (empresa operadora) trabaja a los clientes sobre las propiedades de todas las empresas.
+export async function isOperatorCompany(companyId: string | null) {
+  if (!companyId) return false;
+  const result = await supabaseAdmin
+    .from("companies")
+    .select("is_operator")
+    .eq("id", companyId)
+    .maybeSingle();
+  return result.data?.is_operator === true;
+}
+
+// Empresa donde se trabaja a los clientes de una propiedad (JCM para las de socias).
+export async function propertyWorkCompany(propertyId: string): Promise<string | null> {
+  const result = await supabaseAdmin.rpc("work_company", { _property: propertyId });
+  if (result.error) throw new Error("Couldn't verify the property.");
+  return (result.data as string | null) ?? null;
+}
+
+// Trabajo con clientes (showings, propiedad de interés, aplicaciones): la propiedad
+// debe trabajarse en la empresa del usuario.
+export async function assertPropertyWorkable(scope: CompanyScope, propertyId: string) {
+  const work = await propertyWorkCompany(propertyId);
+  if (!work || (scope.companyId && work !== scope.companyId)) forbidden("Property not found.");
+  return work;
+}
+
+// Las categorías son las mismas para todas las compañías: las de JCM (operadora).
+// Sin empresa operadora, cada compañía usa las suyas.
+export async function categoryCompany(fallback: string | null): Promise<string | null> {
+  const result = await supabaseAdmin.rpc("operator_company");
+  return (result.data as string | null) ?? fallback;
+}

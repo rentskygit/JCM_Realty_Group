@@ -22,13 +22,13 @@ export const checkAdminAccess = createServerFn({ method: "POST" }).middleware([r
 export const checkPropertyAdminAccess = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin]).handler(async () => true);
 export const checkCategoryAdminAccess = createServerFn({ method: "POST" }).middleware([requireCategoryAdmin]).handler(async () => true);
 export const listAdminProperties = createServerFn({ method: "POST" }).middleware([requirePropertyAdmin]).handler(async ({ context }) => {
-  const { companyScope } = await import("@/lib/company-scope.server");
+  const { companyScope, categoryCompany } = await import("@/lib/company-scope.server");
   const scope = await companyScope(context.userId);
   let propertyQuery = context.supabase.from("properties").select("id, slug, address, city, zip_code, unit_type, category_id, rent, status, views_count, company_id, company:companies(name), category:property_categories(name), images:property_images(image_path, is_primary, sort_order)").order("created_at", { ascending: false });
   let categoryQuery = context.supabase.from("property_categories").select("id, name, company_id").order("sort_order");
   if (scope.companyId) {
     propertyQuery = propertyQuery.eq("company_id", scope.companyId);
-    categoryQuery = categoryQuery.eq("company_id", scope.companyId);
+    categoryQuery = categoryQuery.eq("company_id", (await categoryCompany(scope.companyId)) ?? scope.companyId);
   }
   const [properties, categories] = await Promise.all([propertyQuery, categoryQuery]);
   if (properties.error || categories.error) throw new Error("Couldn't load properties.");

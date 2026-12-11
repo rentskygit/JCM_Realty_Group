@@ -239,8 +239,8 @@ export const createShowingForClient = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { staffClient } = await import("@/lib/showings-data.server");
     await staffClient(data.userId, context.userId, context.showingsAll, context.scope);
-    const { assertPropertyInScope } = await import("@/lib/company-scope.server");
-    await assertPropertyInScope(context.scope, data.propertyId);
+    const { assertPropertyWorkable } = await import("@/lib/company-scope.server");
+    await assertPropertyWorkable(context.scope, data.propertyId);
     const r = await supabaseAdmin.rpc("manage_showing_staff", {
       p_actor: context.userId,
       p_action: "create",

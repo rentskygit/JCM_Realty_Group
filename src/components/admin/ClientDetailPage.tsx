@@ -15,6 +15,7 @@ import {
   Mail,
   Phone,
   Plus,
+  Send,
   StickyNote,
   Trash2,
 } from "lucide-react";
@@ -35,6 +36,7 @@ import {
 import { formatClientPhone } from "@/lib/clients";
 import { ApplicationDocuments } from "@/components/applications/ApplicationDocuments";
 import { ClientStatusPanel } from "@/components/admin/ClientStatusPanel";
+import { OwnerReviewPanel } from "@/components/admin/OwnerReviewPanel";
 import { cn } from "@/lib/utils";
 
 const allShowings = {
@@ -78,6 +80,8 @@ export function ClientView({ id, onBack }: { id: string; onBack: () => void }) {
   const { hasModule } = useAuth();
   // Documents solo existe para Super Admin, Admin y Manager (permiso documents_all).
   const canSeeDocuments = hasModule("documents_all");
+  // Enviar la aplicación al dueño de la propiedad (equipo de JCM con Applications).
+  const canSendToOwner = hasModule("applications");
   const getClient = useServerFn(getClientOverview);
   const client = useQuery({
     queryKey: ["clients", "overview", id],
@@ -121,6 +125,11 @@ export function ClientView({ id, onBack }: { id: string; onBack: () => void }) {
                   <FolderOpen className="size-4" /> Documents
                 </TabsTrigger>
               )}
+              {canSendToOwner && (
+                <TabsTrigger value="owner" className="gap-2 px-4">
+                  <Send className="size-4" /> Owner review
+                </TabsTrigger>
+              )}
               <TabsTrigger value="notes" className="gap-2 px-4">
                 <StickyNote className="size-4" /> Notes
               </TabsTrigger>
@@ -131,6 +140,17 @@ export function ClientView({ id, onBack }: { id: string; onBack: () => void }) {
             {canSeeDocuments && (
               <TabsContent value="documents" className="mt-5">
                 <ApplicationDocuments userId={client.data.id} title="Client documents" />
+              </TabsContent>
+            )}
+            {canSendToOwner && (
+              <TabsContent value="owner" className="mt-5">
+                <Panel>
+                  <OwnerReviewPanel
+                    clientId={client.data.id}
+                    hasApplication={Boolean(client.data.application_id)}
+                    defaultPropertyId={client.data.property_id}
+                  />
+                </Panel>
               </TabsContent>
             )}
             <TabsContent value="notes" className="mt-5">

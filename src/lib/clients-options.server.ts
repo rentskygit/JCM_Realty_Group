@@ -32,6 +32,9 @@ export async function readClientAgents(scope: CompanyScope) {
 }
 export async function readActiveClientProperties(scope: CompanyScope) {
   const properties: ClientProperty[] = [];
+  // JCM (operadora) trabaja con las propiedades de todas las empresas.
+  const { isOperatorCompany } = await import("@/lib/company-scope.server");
+  const operator = await isOperatorCompany(scope.companyId);
   for (let offset = 0; ; offset += 1000) {
     let query = supabaseAdmin
       .from("properties")
@@ -40,7 +43,7 @@ export async function readActiveClientProperties(scope: CompanyScope) {
       .order("address")
       .order("id")
       .range(offset, offset + 999);
-    if (scope.companyId) query = query.eq("company_id", scope.companyId);
+    if (scope.companyId && !operator) query = query.eq("company_id", scope.companyId);
     const result = await query;
     if (result.error) throw new Error("Couldn't load properties.");
     properties.push(...(result.data ?? []));

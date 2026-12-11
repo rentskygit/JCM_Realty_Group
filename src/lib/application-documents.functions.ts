@@ -35,6 +35,29 @@ async function assertAccess(context: Ctx, ownerId: string) {
     throw new Error("You don't have permission to access these documents.");
 }
 
+// El dueño de una propiedad ve (solo lectura) los documentos de los aplicantes que
+// JCM le envió para esa propiedad.
+async function ownerReviewAccess(context: Ctx, clientId: string) {
+  if (clientId === context.userId) return false;
+  const { data } = await context.supabase.rpc("has_module", {
+    _uid: context.userId,
+    _module: "owner_reviews",
+  });
+  if (data !== true) return false;
+  const { companyScope } = await import("@/lib/company-scope.server");
+  const scope = await companyScope(context.userId);
+  if (!scope.companyId) return false;
+  const db = await admin();
+  const sent = await db
+    .from("property_applications")
+    .select("id")
+    .eq("client_id", clientId)
+    .eq("company_id", scope.companyId)
+    .in("status", ["sent", "approved", "rejected"])
+    .limit(1);
+  return Boolean(sent.data?.length);
+}
+
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
@@ -92,7 +115,7 @@ export const listApplicationDocuments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => userInput.parse(v))
   .handler(async ({ context, data }) => {
-    await assertAccess(context, data.userId);
+    if (!(await ownerReviewAccess(context, data.userId))) await assertAccess(context, data.userId);
     return listFor(data.userId);
   });
 

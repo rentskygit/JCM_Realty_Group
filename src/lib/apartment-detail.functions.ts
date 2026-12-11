@@ -47,8 +47,10 @@ export const getAdminPropertyNotes = createServerFn({ method: "POST" })
     const { companyScope } = await import("@/lib/company-scope.server");
     const scope = await companyScope(context.userId);
     let query = supabaseAdmin.from("properties").select("id, internal_restrictions").eq("id", data.id);
-    // Internal notes are only for the staff of the company that owns the listing.
-    if (scope.companyId) query = query.eq("company_id", scope.companyId);
+    // Internal notes: staff of the company that owns the listing, and JCM (operator) staff.
+    const { isOperatorCompany } = await import("@/lib/company-scope.server");
+    if (scope.companyId && !(await isOperatorCompany(scope.companyId)))
+      query = query.eq("company_id", scope.companyId);
     const { data: property, error } = await query.maybeSingle();
     if (error) throw new Error("Couldn't load internal notes.");
     return property;
