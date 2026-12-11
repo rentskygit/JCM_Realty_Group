@@ -1,4 +1,4 @@
-// Sincronización de propiedades con la tabla "Managed Listings" de Airtable.
+// Sincronización de propiedades con la tabla "Available Aparments" de Airtable.
 // - Airtable → web: registros nuevos se crean como propiedades de JCM con estado "to_edit";
 //   los cambios en Airtable actualizan la propiedad.
 // - Web → Airtable: propiedades nuevas se crean en Airtable; los cambios se envían.
@@ -8,34 +8,29 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { propertySlug } from "@/lib/property-form";
 
 const BASE_ID = "appoqp6hS8evmneqd";
-const TABLE_ID = "tblQ6TOOq8ZYaWQJU";
+const TABLE_ID = "tblLXkbQtP4UngFdx";
 const API = `https://api.airtable.com/v0/${BASE_ID}/${TABLE_ID}`;
 
 export const AT = {
-  propertyId: "fldVSnHuqjnpGBXHR",
-  title: "fld4BDrjWSucDXkpx",
-  address: "fldXPjV2UDuGl5lEK",
-  address2: "fldbdofkw2jAnzXIs",
-  city: "fldAJjAajJngjFr9g",
-  state: "fldjmM4XtXNYXjO2Z",
-  zip: "fldLFivibifiJ4bHB",
-  lat: "fld43MmJPZc7F215b",
-  lng: "fldkuq6yYArWQTKFp",
-  beds: "fldJwXcwlBxp5JWOE",
-  baths: "fldIREyGO7lIKJfiZ",
-  sqft: "fldtsklFF9NGqyK6X",
-  rent: "fldPOIrcnvckD8RrE",
-  deposit: "fldZbdWCakoz145FX",
-  listingUrl: "fldYFV3wJ2fyQZXuM",
-  applicationUrl: "fldZu1ey0dH7weHDi",
-  videoUrl: "fldhBmvCjOxJDMKM1",
-  status: "fld2bcvWlgz7EmlzX",
-  dateCreated: "fldfHsFeRVZSYyO6x",
-  dateUpdated: "fldDt8YmGwYP79Huu",
-  lastModified: "fldpaOTkSbl2W6CEM",
+  address: "fldx9oH4rs6G6pGHR", // "16 Fifth Street, Chelsea, MA 02150"
+  unit: "fld99BOIJJvBex2yj",
+  landlord: "fldpcTKYwvFDFIo6r", // NAME (dueño / administrador)
+  formulaCity: "fldRn3gwD8WmkHR3F",
+  city: "fldJy5BIPH1TvQQh1",
+  beds: "fld8OU26otWxpAGAX", // Room, Studio, 1..5, Commercial
+  baths: "fldhwCQVLrCWn68wM",
+  price: "fldif5LLeKwIMDGoW",
+  deposit: "fldBTt4woxFXqPsRh",
+  availability: "fldk5rNxq0mlN5f25", // AVAILABLE, SOON, ARCHIVED, RENTED
+  availableDate: "fld2vWbLVPcn5yDSk",
+  video: "fld4B6euCHuR8pYcn",
+  description: "fldVXoXGi41hiOReV",
+  englishText: "fldRgNnyIINvVXJB5",
+  notes: "fldM6ODUrvSZ8QX2P",
+  lastModified: "flduu7bdPyoymYyc4",
 } as const;
 
-// Unidad por defecto cuando Airtable no trae Address2 (la web la exige).
+// Unidad por defecto cuando Airtable no trae UNIT (la web la exige).
 export const UNIT_PLACEHOLDER = "Entire unit";
 // Límites por ejecución para no exceder el tiempo/peticiones del servidor; lo pendiente sigue en la próxima.
 const MAX_WEB_UPDATES = 30;
@@ -50,15 +45,14 @@ type Canon = {
   city: string | null;
   state: string | null;
   zip: string | null;
-  lat: number | null;
-  lng: number | null;
-  beds: number | null;
+  beds: string | null;
   baths: number | null;
-  sqft: number | null;
   rent: number | null;
   deposit: number | null;
+  available: string | null;
   video: string | null;
-  status: "Active" | "Inactive" | null;
+  description: string | null;
+  status: "active" | "inactive" | "rented" | null;
 };
 
 export type WebProperty = {
@@ -69,19 +63,18 @@ export type WebProperty = {
   city: string | null;
   state: string | null;
   zip_code: string;
-  latitude: number | null;
-  longitude: number | null;
   bathrooms: string | null;
-  square_feet: number | null;
   rent: number | null;
   deposit: number | null;
+  available_date: string | null;
   virtual_tour_url: string | null;
+  description: string | null;
   status: string;
   updated_at: string | null;
   category: { name: string } | null;
 };
 const WEB_COLUMNS =
-  "id,company_id,address,unit_type,city,state,zip_code,latitude,longitude,bathrooms,square_feet,rent,deposit,virtual_tour_url,status,updated_at,category:property_categories(name)";
+  "id,company_id,address,unit_type,city,state,zip_code,bathrooms,rent,deposit,available_date,virtual_tour_url,description,status,updated_at,category:property_categories(name)";
 
 type Link = {
   record_id: string;
@@ -90,6 +83,7 @@ type Link = {
   airtable_hash: string | null;
   web_hash: string | null;
 };
+type Category = { id: string; name: string };
 
 // ---------- utilidades ----------
 function token() {
@@ -138,10 +132,7 @@ const num = (v: unknown, decimals = 2) => {
   return Math.round(n * f) / f;
 };
 const httpUrl = (v: string | null) => (v && /^https?:\/\/\S+$/i.test(v) ? v : null);
-const zip5 = (v: string | null) => {
-  const m = v?.match(/\d{5}/);
-  return m ? m[0] : null;
-};
+const isoDate = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 async function sha(canon: Canon) {
   const bytes = new TextEncoder().encode(JSON.stringify(canon));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -152,49 +143,98 @@ function chunks<T>(items: T[], size: number) {
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
-function nowStamp() {
-  return new Date().toISOString().replace("T", " ").slice(0, 19);
+
+// ---------- dirección ----------
+// "16 Fifth Street, Chelsea, MA 02150" → calle, ciudad, estado, ZIP.
+export function parseAddress(full: string | null) {
+  const out = {
+    street: null as string | null,
+    city: null as string | null,
+    state: null as string | null,
+    zip: null as string | null,
+  };
+  if (!full) return out;
+  const clean = full.replace(/\s+/g, " ").trim();
+  out.zip = clean.match(/\b(\d{5})(?:-\d{4})?\b(?!.*\b\d{5}\b)/)?.[1] ?? null;
+  const parts = clean
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  out.street = parts[0] ?? null;
+  const tail = parts.slice(1).join(", ");
+  const st = tail.match(/\b([A-Z]{2})\b(?:\s*\d{5}(?:-\d{4})?)?\s*$/);
+  if (st) out.state = st[1] ?? null;
+  if (parts.length >= 3) out.city = parts[1] ?? null;
+  else if (parts.length === 2 && st) {
+    const c = (parts[1] ?? "").slice(0, st.index).trim();
+    out.city = c || null;
+  }
+  return out;
+}
+function fullAddress(
+  street: string | null,
+  city: string | null,
+  state: string | null,
+  zip: string | null,
+) {
+  const region = [state, zip].filter(Boolean).join(" ");
+  return [street, city, region].filter(Boolean).join(", ") || null;
 }
 
 // ---------- categorías (cuartos) ----------
-export function bedsFromCategory(name: string | null | undefined) {
+export function bedsLabelFromCategory(name: string | null | undefined) {
   if (!name) return null;
-  if (/studio/i.test(name)) return 0;
+  if (/studio/i.test(name)) return "Studio";
+  if (/room/i.test(name) && !/bed/i.test(name)) return "Room";
   const m = name.match(/(\d+)/);
-  return m ? Number(m[1]) : null;
+  return m ? m[1]! : null;
 }
-function categoryForBeds(beds: number | null, categories: { id: string; name: string }[]) {
-  if (beds == null) return null;
+function categoryForBeds(label: string | null, categories: Category[]) {
+  if (!label) return null;
   const find = (re: RegExp) => categories.find((c) => re.test(c.name))?.id ?? null;
-  if (beds <= 0) return find(/studio/i);
-  if (beds >= 4) return find(/^\s*4\s*\+/) ?? find(/\b4\b/);
-  return find(new RegExp(`^\\s*${beds}\\s+bedroom`, "i"));
+  if (/studio/i.test(label)) return find(/studio/i);
+  if (/^room$/i.test(label))
+    return categories.find((c) => /room/i.test(c.name) && !/bed/i.test(c.name))?.id ?? null;
+  const n = Number(label);
+  if (!Number.isFinite(n)) return null;
+  if (n >= 4) return find(/^\s*4\s*\+/) ?? find(/\b4\b/);
+  return find(new RegExp(`^\\s*${n}\\s+bedroom`, "i"));
+}
+
+// ---------- estados ----------
+function statusFromAirtable(v: string | null): Canon["status"] {
+  if (v === "AVAILABLE" || v === "SOON") return "active";
+  if (v === "RENTED") return "rented";
+  return "inactive"; // ARCHIVED o sin estado
+}
+function webStatusCanon(status: string): Canon["status"] {
+  return status === "active" || status === "inactive" || status === "rented" ? status : null; // to_edit: no se envía
+}
+function airtableAvailability(web: Canon["status"], current: string | null) {
+  if (web === "active") return current === "SOON" ? "SOON" : "AVAILABLE";
+  if (web === "rented") return "RENTED";
+  if (web === "inactive") return "ARCHIVED";
+  return null;
 }
 
 // ---------- forma canónica de cada lado ----------
 function canonFromAirtable(f: Fields): Canon {
-  const status = text(f[AT.status]);
+  const a = parseAddress(text(f[AT.address]));
   return {
-    address: text(f[AT.address]),
-    unit: text(f[AT.address2]),
-    city: text(f[AT.city]),
-    state: text(f[AT.state]),
-    zip: text(f[AT.zip]),
-    lat: num(f[AT.lat], 6),
-    lng: num(f[AT.lng], 6),
-    beds: num(f[AT.beds], 0),
+    address: a.street,
+    unit: text(f[AT.unit]),
+    city: text(f[AT.city]) ?? text(f[AT.formulaCity]) ?? a.city,
+    state: a.state,
+    zip: a.zip,
+    beds: text(f[AT.beds]),
     baths: num(f[AT.baths], 1),
-    sqft: num(f[AT.sqft], 0),
-    rent: num(f[AT.rent]),
+    rent: num(f[AT.price]),
     deposit: num(f[AT.deposit]),
-    video: text(f[AT.videoUrl]),
-    status: status === "Active" ? "Active" : status === "Inactive" ? "Inactive" : null,
+    available: isoDate(text(f[AT.availableDate])),
+    video: httpUrl(text(f[AT.video])),
+    description: text(f[AT.description]) ?? text(f[AT.englishText]),
+    status: statusFromAirtable(text(f[AT.availability])),
   };
-}
-function webStatus(status: string): Canon["status"] {
-  if (status === "active") return "Active";
-  if (status === "inactive" || status === "rented") return "Inactive";
-  return null; // to_edit: no se envía el estado
 }
 function canonFromWeb(p: WebProperty): Canon {
   return {
@@ -203,71 +243,74 @@ function canonFromWeb(p: WebProperty): Canon {
     city: text(p.city),
     state: text(p.state),
     zip: text(p.zip_code),
-    lat: num(p.latitude, 6),
-    lng: num(p.longitude, 6),
-    beds: bedsFromCategory(p.category?.name),
+    beds: bedsLabelFromCategory(p.category?.name),
     baths: num(p.bathrooms, 1),
-    sqft: num(p.square_feet, 0),
     rent: num(p.rent),
     deposit: num(p.deposit),
+    available: isoDate(text(p.available_date)),
     video: text(p.virtual_tour_url),
-    status: webStatus(p.status),
+    description: text(p.description),
+    status: webStatusCanon(p.status),
   };
 }
 
 // Campos para escribir en Airtable desde una propiedad de la web.
-function airtableFields(p: WebProperty, creating: boolean): Fields {
+// "current" es lo que hay hoy en Airtable (para no cambiar SOON por AVAILABLE ni "5" por "4").
+function airtableFields(
+  p: WebProperty,
+  categories: Category[],
+  current: { availability: string | null; beds: string | null } | null,
+): Fields {
   const c = canonFromWeb(p);
   const fields: Fields = {
-    [AT.address]: c.address,
+    [AT.address]: fullAddress(c.address, c.city, c.state, c.zip),
     [AT.city]: c.city,
-    [AT.state]: c.state,
-    [AT.zip]: c.zip,
-    [AT.lat]: c.lat,
-    [AT.lng]: c.lng,
-    [AT.baths]: c.baths == null ? null : Math.round(c.baths),
-    [AT.sqft]: c.sqft,
-    [AT.rent]: c.rent,
+    [AT.baths]: c.baths,
+    [AT.price]: c.rent,
     [AT.deposit]: c.deposit,
-    [AT.videoUrl]: c.video,
-    [AT.dateUpdated]: nowStamp(),
+    [AT.availableDate]: c.available,
+    [AT.video]: c.video,
+    [AT.description]: c.description,
   };
-  if (c.unit) fields[AT.address2] = c.unit;
-  if (c.beds != null) fields[AT.beds] = c.beds;
-  if (c.status) fields[AT.status] = c.status;
-  if (creating) {
-    fields[AT.dateCreated] = new Date().toISOString().slice(0, 10);
-    if (p.category?.name) fields[AT.title] = p.category.name;
-    if (!c.status) fields[AT.status] = "Inactive";
-  }
+  if (c.unit) fields[AT.unit] = c.unit;
+  const sameCategory =
+    current?.beds != null &&
+    categoryForBeds(current.beds, categories) === categoryForBeds(c.beds, categories);
+  if (c.beds && !sameCategory) fields[AT.beds] = c.beds;
+  const availability = airtableAvailability(c.status, current?.availability ?? null);
+  if (availability) fields[AT.availability] = availability;
+  else if (!current) fields[AT.availability] = "ARCHIVED";
   return fields;
 }
 
 // Valores de la propiedad que vienen de Airtable (para crear o actualizar).
-function webValuesFromAirtable(
-  f: Fields,
-  categories: { id: string; name: string }[],
-  current?: WebProperty,
-) {
+function webValuesFromAirtable(f: Fields, categories: Category[], current?: WebProperty) {
   const c = canonFromAirtable(f);
   const values: Record<string, unknown> = {
     city: c.city,
-    latitude: c.lat,
-    longitude: c.lng,
     bathrooms: c.baths == null ? null : String(c.baths),
-    square_feet: c.sqft,
     rent: c.rent,
     deposit: c.deposit,
-    virtual_tour_url: httpUrl(c.video),
+    available_date: c.available,
+    virtual_tour_url: c.video,
   };
+  if (c.description || !current) values["description"] = c.description ?? "";
   if (c.address || !current) values["address"] = c.address ?? "Address pending";
   if (c.unit || !current) values["unit_type"] = c.unit ?? UNIT_PLACEHOLDER;
-  const state = c.state && c.state.length <= 50 ? c.state : null;
-  if (state || !current) values["state"] = state ?? "MA";
-  const zip = zip5(c.zip);
-  if (zip || !current) values["zip_code"] = zip ?? "";
+  if (c.state || !current) values["state"] = c.state ?? "MA";
+  if (c.zip || !current) values["zip_code"] = c.zip ?? "";
   const category = categoryForBeds(c.beds, categories);
   if (category) values["category_id"] = category;
+  if (!current) {
+    // Notas internas con el dueño y las notas de Airtable (solo al importar).
+    const notes = [
+      text(f[AT.landlord]) ? `Landlord (Airtable): ${text(f[AT.landlord])}` : null,
+      text(f[AT.notes]),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    if (notes) values["internal_restrictions"] = notes.slice(0, 10000);
+  }
   return values;
 }
 
@@ -275,7 +318,7 @@ function webValuesFromAirtable(
 function merged(
   base: Partial<WebProperty>,
   values: Record<string, unknown>,
-  categories: { id: string; name: string }[],
+  categories: Category[],
 ): WebProperty {
   const categoryId = values["category_id"] as string | undefined;
   const category = categoryId
@@ -359,13 +402,13 @@ function linkRow(
   return {
     record_id: rec.id,
     property_id: propertyId,
-    tt_property_id: num(rec.fields[AT.propertyId], 0),
-    airtable_status: text(rec.fields[AT.status]),
+    tt_property_id: null,
+    airtable_status: text(rec.fields[AT.availability]),
     airtable_hash: airHash,
     web_hash: webHash,
     airtable_modified_at: text(rec.fields[AT.lastModified]),
-    listing_url: text(rec.fields[AT.listingUrl]),
-    application_url: text(rec.fields[AT.applicationUrl]),
+    listing_url: null,
+    application_url: null,
     synced_at: new Date().toISOString(),
   };
 }
@@ -412,18 +455,20 @@ export async function pushPropertyToAirtable(propertyId: string) {
   if (!prop) return;
   const link = await supabaseAdmin
     .from("airtable_property_links")
-    .select("record_id")
+    .select("record_id,airtable_status")
     .eq("property_id", propertyId)
     .maybeSingle();
+  const { categories } = await jcmCategories();
   const webHash = await sha(canonFromWeb(prop));
   if (link.data) {
+    const current = { availability: link.data.airtable_status, beds: null };
     const [rec] = await patchRecords([
-      { id: link.data.record_id, fields: airtableFields(prop, false) },
+      { id: link.data.record_id, fields: airtableFields(prop, categories, current) },
     ]);
     if (rec)
       await saveLinks([linkRow(rec, prop.id, await sha(canonFromAirtable(rec.fields)), webHash)]);
   } else {
-    const [rec] = await createRecords([airtableFields(prop, true)]);
+    const [rec] = await createRecords([airtableFields(prop, categories, null)]);
     if (rec)
       await saveLinks([linkRow(rec, prop.id, await sha(canonFromAirtable(rec.fields)), webHash)]);
   }
@@ -537,11 +582,27 @@ export async function runAirtableSync(trigger: "schedule" | "manual"): Promise<S
         webBudget -= 1;
         const values = webValuesFromAirtable(rec.fields, categories, prop);
         // Estado: se copia cuando cambia en Airtable ("To edit" y "Rented" no se tocan).
-        const previousStatus = link.airtable_status;
+        // Estado: se copia cuando cambia en Airtable. "To edit" no se toca, y una propiedad
+        // rentada por un cliente de la web solo se libera desde la web (deshacer renta).
+        const previousStatus = statusFromAirtable(link.airtable_status);
         const nowStatus = airCanon.status;
-        if (nowStatus !== previousStatus) {
-          if (nowStatus === "Active" && prop.status === "inactive") values["status"] = "active";
-          if (nowStatus !== "Active" && prop.status === "active") values["status"] = "inactive";
+        if (
+          nowStatus &&
+          nowStatus !== previousStatus &&
+          prop.status !== "to_edit" &&
+          nowStatus !== prop.status
+        ) {
+          let clientRental = false;
+          if (prop.status === "rented") {
+            const rental = await supabaseAdmin
+              .from("client_pipeline")
+              .select("client_id")
+              .eq("rented_property_id", prop.id)
+              .eq("status", "rented")
+              .limit(1);
+            clientRental = Boolean(rental.data?.length);
+          }
+          if (!clientRental) values["status"] = nowStatus;
         }
         values["updated_at"] = new Date().toISOString();
         const updated = await supabaseAdmin
@@ -568,7 +629,13 @@ export async function runAirtableSync(trigger: "schedule" | "manual"): Promise<S
     if (pushNow.length) {
       try {
         const patched = await patchRecords(
-          pushNow.map(({ rec, prop }) => ({ id: rec.id, fields: airtableFields(prop, false) })),
+          pushNow.map(({ rec, prop }) => ({
+            id: rec.id,
+            fields: airtableFields(prop, categories, {
+              availability: text(rec.fields[AT.availability]),
+              beds: text(rec.fields[AT.beds]),
+            }),
+          })),
         );
         batches -= Math.ceil(pushNow.length / 10);
         const byId = new Map(patched.map((r) => [r.id, r]));
@@ -590,7 +657,9 @@ export async function runAirtableSync(trigger: "schedule" | "manual"): Promise<S
     result.pending += unlinkedAll.length - unlinked.length;
     if (unlinked.length) {
       try {
-        const created = await createRecords(unlinked.map((p) => airtableFields(p, true)));
+        const created = await createRecords(
+          unlinked.map((p) => airtableFields(p, categories, null)),
+        );
         for (let i = 0; i < created.length; i++) {
           const rec = created[i]!;
           const prop = unlinked[i]!;

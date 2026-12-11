@@ -1,5 +1,5 @@
 -- =====================================================================
--- PASO 22 — Sincronización de propiedades con Airtable ("Managed Listings")
+-- PASO 22 — Sincronización de propiedades con Airtable ("Available Aparments")
 -- Ejecutar UNA vez en Supabase → SQL Editor → Run (después del paso 21). Es idempotente.
 --
 -- * Estado nuevo de propiedad "to_edit" (To edit): llegó de Airtable y falta completarla.
