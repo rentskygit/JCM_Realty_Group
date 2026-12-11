@@ -4,7 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { loginSchema } from "@/lib/auth-validation";
+import { loginIdentifierSchema } from "@/lib/auth-validation";
+import { parsePhoneNumberFromString } from "libphonenumber-js";
+import { phoneSignIn } from "@/lib/client-account.functions";
 import { AuthForm, Field } from "@/components/site/AuthForm";
 import { Button } from "@/components/ui/button";
 import { safeShowingReturn } from "@/lib/showings";
@@ -32,12 +34,32 @@ function Login() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema) });
-  async function submit(v: z.infer<typeof loginSchema>) {
-    const { error } = await supabase.auth.signInWithPassword(v);
-    if (error) {
-      toast.error("Invalid email or password");
-      return;
+  } = useForm<z.infer<typeof loginIdentifierSchema>>({ resolver: zodResolver(loginIdentifierSchema) });
+  async function submit(v: z.infer<typeof loginIdentifierSchema>) {
+    if (v.identifier.includes("@")) {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: v.identifier.toLowerCase(),
+        password: v.password,
+      });
+      if (error) {
+        toast.error("Invalid email or password");
+        return;
+      }
+    } else {
+      // Teléfono: el servidor busca la cuenta y devuelve la sesión.
+      const phone = parsePhoneNumberFromString(v.identifier, "US");
+      if (!phone?.isValid()) {
+        toast.error("Enter a valid phone number");
+        return;
+      }
+      try {
+        const session = await phoneSignIn({ data: { phone: phone.number, password: v.password } });
+        const { error } = await supabase.auth.setSession(session);
+        if (error) throw error;
+      } catch {
+        toast.error("Invalid phone number or password");
+        return;
+      }
     }
     // Al iniciar sesión se va a la portada (lo hace useRedirectSignedIn).
     markSessionActivity();
@@ -45,13 +67,24 @@ function Login() {
   if (checking) return null;
   return (
     <AuthForm title="Welcome back">
+      <div role="note" className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm">
+        <p className="font-semibold">Already in touch with the JCM Realty Group team?</p>
+        <p className="mt-1 text-muted-foreground">
+          Sign in with the email (or phone number) you gave our team and the default password we
+          assigned you. The first time, we'll ask you to confirm your email and update your
+          information and password. If you haven't contacted us yet,{" "}
+          <Link to="/register" search={returnTo ? { returnTo } : {}} className="font-semibold text-foreground underline">
+            sign up
+          </Link>
+          .
+        </p>
+      </div>
       <form onSubmit={handleSubmit(submit)} className="space-y-4" noValidate>
         <Field
-          label="Email"
-          type="email"
-          registration={register("email")}
-          error={errors.email?.message}
-          autoComplete="email"
+          label="Email or phone number"
+          registration={register("identifier")}
+          error={errors.identifier?.message}
+          autoComplete="username"
         />
         <Field
           label="Password"

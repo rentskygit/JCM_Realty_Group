@@ -1,3 +1,4 @@
+import { LeadsSyncPanel } from "@/components/admin/LeadsSyncPanel";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
@@ -162,6 +163,7 @@ export function ClientsPage({
   return (
     <div>
       <h1 className="mb-8 text-3xl">Client Management</h1>
+      <LeadsSyncPanel />
       <form
         onSubmit={(e) => {
           e.preventDefault();

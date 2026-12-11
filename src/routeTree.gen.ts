@@ -13,11 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as ApartmentsRouteImport } from './routes/apartments'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as ApiAirtableSyncRouteImport } from './routes/api.airtable-sync'
-import { Route as PartnersRouteImport } from './routes/partners'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PartnersRouteImport } from './routes/partners'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedActivateRouteImport } from './routes/_authenticated/activate'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedApplicationsRouteImport } from './routes/_authenticated/applications'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -26,6 +26,7 @@ import { Route as AuthenticatedQualificationsRouteImport } from './routes/_authe
 import { Route as AuthenticatedShowingsRouteImport } from './routes/_authenticated/showings'
 import { Route as ApartmentsIndexRouteImport } from './routes/apartments.index'
 import { Route as ApartmentsSlugRouteImport } from './routes/apartments.$slug'
+import { Route as ApiAirtableSyncRouteImport } from './routes/api.airtable-sync'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminApplicationsRouteImport } from './routes/_authenticated/admin.applications'
 import { Route as AuthenticatedAdminAuditLogRouteImport } from './routes/_authenticated/admin.audit-log'
@@ -91,19 +92,14 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAirtableSyncRoute = ApiAirtableSyncRouteImport.update({
-  id: '/api/airtable-sync',
-  path: '/api/airtable-sync',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PartnersRoute = PartnersRouteImport.update({
   id: '/partners',
   path: '/partners',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -115,6 +111,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedActivateRoute = AuthenticatedActivateRouteImport.update({
+  id: '/activate',
+  path: '/activate',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
@@ -157,6 +158,11 @@ const ApartmentsSlugRoute = ApartmentsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
   getParentRoute: () => ApartmentsRoute,
+} as any)
+const ApiAirtableSyncRoute = ApiAirtableSyncRouteImport.update({
+  id: '/api/airtable-sync',
+  path: '/api/airtable-sync',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
@@ -430,11 +436,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/apartments': typeof ApartmentsRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
-  '/api/airtable-sync': typeof ApiAirtableSyncRoute
-  '/partners': typeof PartnersRoute
   '/login': typeof LoginRoute
+  '/partners': typeof PartnersRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/activate': typeof AuthenticatedActivateRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/applications': typeof AuthenticatedApplicationsRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -442,6 +448,7 @@ export interface FileRoutesByFullPath {
   '/qualifications': typeof AuthenticatedQualificationsRouteWithChildren
   '/showings': typeof AuthenticatedShowingsRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
+  '/api/airtable-sync': typeof ApiAirtableSyncRoute
   '/apartments/': typeof ApartmentsIndexRoute
   '/admin/applications': typeof AuthenticatedAdminApplicationsRouteWithChildren
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
@@ -492,15 +499,16 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/api/airtable-sync': typeof ApiAirtableSyncRoute
-  '/partners': typeof PartnersRoute
   '/login': typeof LoginRoute
+  '/partners': typeof PartnersRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/activate': typeof AuthenticatedActivateRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/showings': typeof AuthenticatedShowingsRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
+  '/api/airtable-sync': typeof ApiAirtableSyncRoute
   '/apartments': typeof ApartmentsIndexRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
@@ -545,11 +553,11 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/apartments': typeof ApartmentsRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
-  '/api/airtable-sync': typeof ApiAirtableSyncRoute
-  '/partners': typeof PartnersRoute
   '/login': typeof LoginRoute
+  '/partners': typeof PartnersRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/activate': typeof AuthenticatedActivateRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/applications': typeof AuthenticatedApplicationsRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -557,6 +565,7 @@ export interface FileRoutesById {
   '/_authenticated/qualifications': typeof AuthenticatedQualificationsRouteWithChildren
   '/_authenticated/showings': typeof AuthenticatedShowingsRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
+  '/api/airtable-sync': typeof ApiAirtableSyncRoute
   '/apartments/': typeof ApartmentsIndexRoute
   '/_authenticated/admin/applications': typeof AuthenticatedAdminApplicationsRouteWithChildren
   '/_authenticated/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
@@ -610,11 +619,11 @@ export interface FileRouteTypes {
     | '/'
     | '/apartments'
     | '/forgot-password'
-    | '/api/airtable-sync'
-    | '/partners'
     | '/login'
+    | '/partners'
     | '/register'
     | '/reset-password'
+    | '/activate'
     | '/admin'
     | '/applications'
     | '/dashboard'
@@ -622,6 +631,7 @@ export interface FileRouteTypes {
     | '/qualifications'
     | '/showings'
     | '/apartments/$slug'
+    | '/api/airtable-sync'
     | '/apartments/'
     | '/admin/applications'
     | '/admin/audit-log'
@@ -672,15 +682,16 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/forgot-password'
-    | '/api/airtable-sync'
-    | '/partners'
     | '/login'
+    | '/partners'
     | '/register'
     | '/reset-password'
+    | '/activate'
     | '/dashboard'
     | '/profile'
     | '/showings'
     | '/apartments/$slug'
+    | '/api/airtable-sync'
     | '/apartments'
     | '/admin/audit-log'
     | '/admin/clients'
@@ -724,11 +735,11 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/apartments'
     | '/forgot-password'
-    | '/api/airtable-sync'
-    | '/partners'
     | '/login'
+    | '/partners'
     | '/register'
     | '/reset-password'
+    | '/_authenticated/activate'
     | '/_authenticated/admin'
     | '/_authenticated/applications'
     | '/_authenticated/dashboard'
@@ -736,6 +747,7 @@ export interface FileRouteTypes {
     | '/_authenticated/qualifications'
     | '/_authenticated/showings'
     | '/apartments/$slug'
+    | '/api/airtable-sync'
     | '/apartments/'
     | '/_authenticated/admin/applications'
     | '/_authenticated/admin/audit-log'
@@ -789,11 +801,11 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ApartmentsRoute: typeof ApartmentsRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
-  ApiAirtableSyncRoute: typeof ApiAirtableSyncRoute
-  PartnersRoute: typeof PartnersRoute
   LoginRoute: typeof LoginRoute
+  PartnersRoute: typeof PartnersRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiAirtableSyncRoute: typeof ApiAirtableSyncRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -826,11 +838,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/airtable-sync': {
-      id: '/api/airtable-sync'
-      path: '/api/airtable-sync'
-      fullPath: '/api/airtable-sync'
-      preLoaderRoute: typeof ApiAirtableSyncRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/partners': {
@@ -838,13 +850,6 @@ declare module '@tanstack/react-router' {
       path: '/partners'
       fullPath: '/partners'
       preLoaderRoute: typeof PartnersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -860,6 +865,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/activate': {
+      id: '/_authenticated/activate'
+      path: '/activate'
+      fullPath: '/activate'
+      preLoaderRoute: typeof AuthenticatedActivateRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
@@ -916,6 +928,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/apartments/$slug'
       preLoaderRoute: typeof ApartmentsSlugRouteImport
       parentRoute: typeof ApartmentsRoute
+    }
+    '/api/airtable-sync': {
+      id: '/api/airtable-sync'
+      path: '/api/airtable-sync'
+      fullPath: '/api/airtable-sync'
+      preLoaderRoute: typeof ApiAirtableSyncRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
@@ -1491,6 +1510,7 @@ const AuthenticatedQualificationsRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedActivateRoute: typeof AuthenticatedActivateRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedApplicationsRoute: typeof AuthenticatedApplicationsRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
@@ -1501,6 +1521,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedActivateRoute: AuthenticatedActivateRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedApplicationsRoute: AuthenticatedApplicationsRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
@@ -1533,11 +1554,11 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ApartmentsRoute: ApartmentsRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
-  ApiAirtableSyncRoute: ApiAirtableSyncRoute,
-  PartnersRoute: PartnersRoute,
   LoginRoute: LoginRoute,
+  PartnersRoute: PartnersRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiAirtableSyncRoute: ApiAirtableSyncRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

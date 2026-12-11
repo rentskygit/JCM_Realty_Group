@@ -14,6 +14,68 @@ export type Database = {
   }
   public: {
     Tables: {
+      airtable_lead_links: {
+        Row: {
+          airtable_hash: string | null
+          created_at: string
+          lead_stage: string | null
+          record_created_at: string | null
+          record_id: string
+          synced_at: string
+          user_id: string
+          web_hash: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          airtable_hash?: string | null
+          created_at?: string
+          lead_stage?: string | null
+          record_created_at?: string | null
+          record_id: string
+          synced_at?: string
+          user_id: string
+          web_hash?: string | null
+        }
+        Update: {
+          airtable_hash?: string | null
+          created_at?: string
+          lead_stage?: string | null
+          record_created_at?: string | null
+          record_id?: string
+          synced_at?: string
+          user_id?: string
+          web_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "airtable_lead_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      airtable_leads_state: {
+        Row: {
+          id: number
+          modified_since: string | null
+          running_since: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          modified_since?: string | null
+          running_since?: string | null
+        }
+        Update: {
+          id?: number
+          modified_since?: string | null
+          running_since?: string | null
+        }
+        Relationships: [
+        ]
+      }
       airtable_property_links: {
         Row: {
           airtable_hash: string | null
@@ -322,6 +384,63 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_accounts: {
+        Row: {
+          activated_at: string | null
+          code_attempts: number
+          code_email: string | null
+          code_expires_at: string | null
+          code_hash: string | null
+          codes_sent: number
+          codes_window_start: string | null
+          created_at: string
+          login_phone: string | null
+          pending: boolean
+          placeholder_email: boolean
+          source: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string | null
+          code_attempts?: number
+          code_email?: string | null
+          code_expires_at?: string | null
+          code_hash?: string | null
+          codes_sent?: number
+          codes_window_start?: string | null
+          created_at?: string
+          login_phone?: string | null
+          pending?: boolean
+          placeholder_email?: boolean
+          source?: string
+          user_id: string
+        }
+        Update: {
+          activated_at?: string | null
+          code_attempts?: number
+          code_email?: string | null
+          code_expires_at?: string | null
+          code_hash?: string | null
+          codes_sent?: number
+          codes_window_start?: string | null
+          created_at?: string
+          login_phone?: string | null
+          pending?: boolean
+          placeholder_email?: boolean
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1655,6 +1774,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      airtable_leads_begin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      airtable_leads_end: { Args: Record<PropertyKey, never>; Returns: undefined }
       airtable_sync_begin: { Args: Record<PropertyKey, never>; Returns: boolean }
       airtable_sync_end: { Args: Record<PropertyKey, never>; Returns: undefined }
       apply_property_images: {

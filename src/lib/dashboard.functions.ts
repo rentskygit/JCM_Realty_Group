@@ -239,6 +239,7 @@ export const getDashboardReport = createServerFn({ method: "POST" })
           "Application",
           "Approved",
           "Rejected",
+          "Disqualified",
           "Rented",
         ];
         const stages = countBy(list, (c) => stage(c.id)).sort(

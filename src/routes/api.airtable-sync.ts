@@ -22,7 +22,10 @@ export const Route = createFileRoute("/api/airtable-sync")({
           });
         try {
           const { runAirtableSync } = await import("@/lib/airtable.server");
-          const result = await runAirtableSync("schedule");
+          const { runLeadsSync } = await import("@/lib/airtable-leads.server");
+          const properties = await runAirtableSync("schedule").catch((e: unknown) => ({ error: String(e) }));
+          const leads = await runLeadsSync().catch((e: unknown) => ({ error: String(e) }));
+          const result = { properties, leads };
           return new Response(JSON.stringify(result), {
             headers: { "Content-Type": "application/json" },
           });

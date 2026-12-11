@@ -8,6 +8,7 @@ export const CLIENT_STATUSES = [
   "application",
   "approved",
   "rejected",
+  "disqualified",
   "rented",
 ] as const;
 export type ClientStatus = (typeof CLIENT_STATUSES)[number];
@@ -18,6 +19,7 @@ export const CLIENT_STATUS_LABELS: Record<ClientStatus, string> = {
   application: "Application",
   approved: "Approved",
   rejected: "Rejected",
+  disqualified: "Disqualified",
   rented: "Rented",
 };
 export const CLIENT_STATUS_STYLES: Record<ClientStatus, string> = {
@@ -27,6 +29,7 @@ export const CLIENT_STATUS_STYLES: Record<ClientStatus, string> = {
   application: "border-brand-blue/20 bg-brand-blue/10 text-brand-blue",
   approved: "border-success/40 bg-success/15 text-success",
   rejected: "border-destructive/30 bg-destructive/10 text-destructive",
+  disqualified: "border-destructive/40 bg-destructive/15 text-destructive",
   rented: "border-primary bg-primary text-primary-foreground",
 };
 export const AGENT_ROLES = ["super_admin", "admin", "adviser", "manager"];

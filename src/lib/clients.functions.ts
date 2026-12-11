@@ -278,6 +278,7 @@ const statusValue = z.enum([
   "application",
   "approved",
   "rejected",
+  "disqualified",
   "rented",
 ]);
 
