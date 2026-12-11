@@ -52,12 +52,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PartnerRequestsPanel } from "@/components/admin/PartnerRequestsPanel";
+import { listPartnerInquiries } from "@/lib/partners.functions";
 import { listCompanies, listOwnerCandidates, saveCompany } from "@/lib/companies.functions";
 import {
   COMPANY_STATUSES,
   COMPANY_TYPES,
   companyFormErrors,
   phoneDigits,
+  EMPTY_COMPANY,
   type CompanyForm,
   type CompanyFormErrors,
 } from "@/lib/company-form";
@@ -71,20 +75,6 @@ export const COMPANY_STATUS_STYLE: Record<string, string> = {
   active: "border-success/30 bg-success/10 text-success",
   pending: "border-warning-border bg-warning text-warning-foreground",
   suspended: "border-destructive/30 bg-destructive/10 text-destructive",
-};
-const EMPTY: CompanyForm = {
-  id: null,
-  name: "",
-  type: "owner",
-  status: "active",
-  ownerId: null,
-  email: "",
-  phone: "",
-  website: "",
-  address: "",
-  city: "",
-  state: "MA",
-  zip_code: "",
 };
 
 export function toForm(c: Company): CompanyForm {
@@ -110,6 +100,13 @@ export function CompaniesPage() {
   const switchCompany = useSwitchCompany();
   const load = useServerFn(listCompanies);
   const companies = useQuery({ queryKey: ["companies", "list"], queryFn: () => load() });
+  const loadRequests = useServerFn(listPartnerInquiries);
+  const requests = useQuery({
+    queryKey: ["partner-requests"],
+    queryFn: () => loadRequests(),
+    retry: false,
+  });
+  const newRequests = (requests.data ?? []).filter((r) => r.status === "new").length;
   const [form, setForm] = useState<CompanyForm | null>(null);
   const [filter, setFilter] = useState("");
 
@@ -128,130 +125,152 @@ export function CompaniesPage() {
             JCM&apos;s team works every client. Each company only sees its own properties.
           </p>
         </div>
-        <Button onClick={() => setForm(EMPTY)}>
+        <Button onClick={() => setForm(EMPTY_COMPANY)}>
           <Plus /> New company
         </Button>
       </div>
 
-      <div className="relative mt-6 max-w-md">
-        <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
-        <Input
-          aria-label="Search companies"
-          placeholder="Search by company or owner"
-          className="h-11 pl-9"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-      </div>
-
-      <div className="mt-5 overflow-x-auto border-y border-border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {["Company", "Type", "Status", "Owner", "Team", "Properties", "Actions"].map((h) => (
-                <TableHead key={h}>{h}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {companies.isPending ? (
-              <MessageRow>Loading companies…</MessageRow>
-            ) : companies.error ? (
-              <MessageRow error>
-                {companies.error instanceof Error
-                  ? companies.error.message
-                  : "Couldn't load companies."}
-              </MessageRow>
-            ) : !rows.length ? (
-              <MessageRow>No companies found.</MessageRow>
-            ) : (
-              rows.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell>
-                    <p className="font-medium">
-                      {c.name}
-                      {c.is_operator && (
-                        <Badge variant="outline" className="ml-2 align-middle">
-                          Operator
-                        </Badge>
-                      )}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {[c.email, c.phone ? formatPhone(c.phone) : null]
-                        .filter(Boolean)
-                        .join(" · ") || "—"}
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    {COMPANY_TYPES[c.type as keyof typeof COMPANY_TYPES] ?? c.type}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={`capitalize ${COMPANY_STATUS_STYLE[c.status] ?? ""}`}
-                    >
-                      {c.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {c.owner ? (
-                      <span>
-                        {c.owner.name}
-                        {c.owner.email && (
-                          <span className="block text-xs text-muted-foreground">
-                            {c.owner.email}
-                          </span>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">No owner</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="tabular-nums">{c.members}</TableCell>
-                  <TableCell className="tabular-nums">
-                    {c.activeProperties} active / {c.properties}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1">
-                      <Button asChild variant="ghost" size="icon" title="View company">
-                        <Link
-                          to="/admin/companies/$id"
-                          params={{ id: c.id }}
-                          aria-label={`View ${c.name}`}
-                        >
-                          <Eye />
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Edit company"
-                        aria-label={`Edit ${c.name}`}
-                        onClick={() => setForm(toForm(c))}
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Open as this company"
-                        aria-label={`Open ${c.name}`}
-                        onClick={() =>
-                          void switchCompany(c.id).then(() =>
-                            navigate({ to: "/admin/properties", search: {} }),
-                          )
-                        }
-                      >
-                        <LogIn />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
+      <Tabs defaultValue="companies" className="mt-6">
+        <TabsList>
+          <TabsTrigger value="companies" className="px-4">
+            Companies
+          </TabsTrigger>
+          <TabsTrigger value="requests" className="gap-2 px-4">
+            Requests
+            {newRequests > 0 && (
+              <span className="rounded-full bg-copper px-2 text-xs font-semibold text-white">
+                {newRequests}
+              </span>
             )}
-          </TableBody>
-        </Table>
-      </div>
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="requests" className="mt-5">
+          <PartnerRequestsPanel />
+        </TabsContent>
+        <TabsContent value="companies" className="mt-0">
+          <div className="relative mt-6 max-w-md">
+            <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+            <Input
+              aria-label="Search companies"
+              placeholder="Search by company or owner"
+              className="h-11 pl-9"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+
+          <div className="mt-5 overflow-x-auto border-y border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {["Company", "Type", "Status", "Owner", "Team", "Properties", "Actions"].map(
+                    (h) => (
+                      <TableHead key={h}>{h}</TableHead>
+                    ),
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {companies.isPending ? (
+                  <MessageRow>Loading companies…</MessageRow>
+                ) : companies.error ? (
+                  <MessageRow error>
+                    {companies.error instanceof Error
+                      ? companies.error.message
+                      : "Couldn't load companies."}
+                  </MessageRow>
+                ) : !rows.length ? (
+                  <MessageRow>No companies found.</MessageRow>
+                ) : (
+                  rows.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell>
+                        <p className="font-medium">
+                          {c.name}
+                          {c.is_operator && (
+                            <Badge variant="outline" className="ml-2 align-middle">
+                              Operator
+                            </Badge>
+                          )}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {[c.email, c.phone ? formatPhone(c.phone) : null]
+                            .filter(Boolean)
+                            .join(" · ") || "—"}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        {COMPANY_TYPES[c.type as keyof typeof COMPANY_TYPES] ?? c.type}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={`capitalize ${COMPANY_STATUS_STYLE[c.status] ?? ""}`}
+                        >
+                          {c.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {c.owner ? (
+                          <span>
+                            {c.owner.name}
+                            {c.owner.email && (
+                              <span className="block text-xs text-muted-foreground">
+                                {c.owner.email}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">No owner</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="tabular-nums">{c.members}</TableCell>
+                      <TableCell className="tabular-nums">
+                        {c.activeProperties} active / {c.properties}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button asChild variant="ghost" size="icon" title="View company">
+                            <Link
+                              to="/admin/companies/$id"
+                              params={{ id: c.id }}
+                              aria-label={`View ${c.name}`}
+                            >
+                              <Eye />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Edit company"
+                            aria-label={`Edit ${c.name}`}
+                            onClick={() => setForm(toForm(c))}
+                          >
+                            <Pencil />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Open as this company"
+                            aria-label={`Open ${c.name}`}
+                            onClick={() =>
+                              void switchCompany(c.id).then(() =>
+                                navigate({ to: "/admin/properties", search: {} }),
+                              )
+                            }
+                          >
+                            <LogIn />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {form && <CompanyDialog initial={form} onClose={() => setForm(null)} />}
     </div>
@@ -271,7 +290,15 @@ function MessageRow({ children, error }: { children: ReactNode; error?: boolean 
   );
 }
 
-export function CompanyDialog({ initial, onClose }: { initial: CompanyForm; onClose: () => void }) {
+export function CompanyDialog({
+  initial,
+  onClose,
+  onSaved,
+}: {
+  initial: CompanyForm;
+  onClose: () => void;
+  onSaved?: (id: string) => void | Promise<void>;
+}) {
   const qc = useQueryClient();
   const save = useServerFn(saveCompany);
   const [form, setForm] = useState<CompanyForm>(initial);
@@ -292,7 +319,8 @@ export function CompanyDialog({ initial, onClose }: { initial: CompanyForm; onCl
     }
     setSaving(true);
     try {
-      await save({ data: form });
+      const saved = await save({ data: form });
+      await onSaved?.(saved.id);
       toast.success(form.id ? "Company updated" : "Company created");
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["companies"] }),

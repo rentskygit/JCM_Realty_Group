@@ -64,6 +64,21 @@ export const companyForm = z.object({
     .regex(/^[A-Za-z0-9 -]{3,10}$/, "Enter a valid ZIP code (3 to 10 letters or numbers)."),
 });
 export type CompanyForm = z.infer<typeof companyForm>;
+
+export const EMPTY_COMPANY: CompanyForm = {
+  id: null,
+  name: "",
+  type: "owner",
+  status: "active",
+  ownerId: null,
+  email: "",
+  phone: "",
+  website: "",
+  address: "",
+  city: "",
+  state: "MA",
+  zip_code: "",
+};
 // Al crear, el dueño es obligatorio.
 export const companyFormInput = companyForm.refine((v) => v.id !== null || v.ownerId !== null, {
   path: ["ownerId"],

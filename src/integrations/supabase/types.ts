@@ -14,6 +14,118 @@ export type Database = {
   }
   public: {
     Tables: {
+      airtable_property_links: {
+        Row: {
+          airtable_hash: string | null
+          airtable_modified_at: string | null
+          airtable_status: string | null
+          application_url: string | null
+          created_at: string
+          listing_url: string | null
+          property_id: string | null
+          record_id: string
+          synced_at: string
+          tt_property_id: number | null
+          web_hash: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          airtable_hash?: string | null
+          airtable_modified_at?: string | null
+          airtable_status?: string | null
+          application_url?: string | null
+          created_at?: string
+          listing_url?: string | null
+          property_id?: string | null
+          record_id: string
+          synced_at?: string
+          tt_property_id?: number | null
+          web_hash?: string | null
+        }
+        Update: {
+          airtable_hash?: string | null
+          airtable_modified_at?: string | null
+          airtable_status?: string | null
+          application_url?: string | null
+          created_at?: string
+          listing_url?: string | null
+          property_id?: string | null
+          record_id?: string
+          synced_at?: string
+          tt_property_id?: number | null
+          web_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "airtable_property_links_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: true
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      airtable_sync_runs: {
+        Row: {
+          created_airtable: number
+          errors: Json
+          finished_at: string | null
+          id: string
+          imported: number
+          ok: boolean | null
+          pending: number
+          started_at: string
+          trigger: string
+          updated_airtable: number
+          updated_web: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_airtable?: number
+          errors?: Json
+          finished_at?: string | null
+          id?: string
+          imported?: number
+          ok?: boolean | null
+          pending?: number
+          started_at?: string
+          trigger: string
+          updated_airtable?: number
+          updated_web?: number
+        }
+        Update: {
+          created_airtable?: number
+          errors?: Json
+          finished_at?: string | null
+          id?: string
+          imported?: number
+          ok?: boolean | null
+          pending?: number
+          started_at?: string
+          trigger?: string
+          updated_airtable?: number
+          updated_web?: number
+        }
+        Relationships: [
+        ]
+      }
+      airtable_sync_state: {
+        Row: {
+          id: number
+          running_since: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          running_since?: string | null
+        }
+        Update: {
+          id?: number
+          running_since?: string | null
+        }
+        Relationships: [
+        ]
+      }
       application_documents: {
         Row: {
           category: string
@@ -643,6 +755,73 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "modules"
             referencedColumns: ["key"]
+          },
+        ]
+      }
+      partner_inquiries: {
+        Row: {
+          cities: string | null
+          company_id: string | null
+          company_name: string
+          company_type: string
+          contact_name: string
+          created_at: string
+          email: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          message: string | null
+          phone: string
+          status: string
+          units: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          cities?: string | null
+          company_id?: string | null
+          company_name: string
+          company_type: string
+          contact_name: string
+          created_at?: string
+          email: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          message?: string | null
+          phone: string
+          status?: string
+          units?: number | null
+        }
+        Update: {
+          cities?: string | null
+          company_id?: string | null
+          company_name?: string
+          company_type?: string
+          contact_name?: string
+          created_at?: string
+          email?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          message?: string | null
+          phone?: string
+          status?: string
+          units?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_inquiries_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_inquiries_handled_by_fkey"
+            columns: ["handled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1476,6 +1655,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      airtable_sync_begin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      airtable_sync_end: { Args: Record<PropertyKey, never>; Returns: undefined }
       apply_property_images: {
         Args: {
           p_delete_ids: string[]

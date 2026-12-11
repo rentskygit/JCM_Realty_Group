@@ -16,7 +16,7 @@ export const getPropertyForm = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid().nullable() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { companyScope, assertPropertyInScope, categoryCompany } = await import(
+    const { companyScope, assertPropertyInScope, categoryCompany, isOperatorCompany } = await import(
       "@/lib/company-scope.server"
     );
     const scope = await companyScope(context.userId);
@@ -104,10 +104,29 @@ export const getPropertyForm = createServerFn({ method: "POST" })
         description: p.description ?? "",
         restrictions: p.restrictions ?? "",
         internal_restrictions: notes.data.internal_restrictions ?? "",
-        status: p.status === "inactive" || p.status === "rented" ? p.status : "active",
+        status:
+          p.status === "inactive" || p.status === "rented" || p.status === "to_edit"
+            ? p.status
+            : "active",
       };
     }
-    return { initial, images, categories: categories.data, options: options.data, companyId, companies };
+    // Vínculo con Airtable (solo para el personal de JCM / Super Admin).
+    let airtable: { status: string | null; listingUrl: string | null; applicationUrl: string | null } | null = null;
+    if (data.id && (scope.platform || (await isOperatorCompany(scope.companyId)))) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const link = await supabaseAdmin
+        .from("airtable_property_links")
+        .select("airtable_status,listing_url,application_url")
+        .eq("property_id", data.id)
+        .maybeSingle();
+      if (link.data)
+        airtable = {
+          status: link.data.airtable_status,
+          listingUrl: link.data.listing_url,
+          applicationUrl: link.data.application_url,
+        };
+    }
+    return { initial, images, categories: categories.data, options: options.data, companyId, companies, airtable };
   });
 
 export const savePropertyForm = createServerFn({ method: "POST" })
@@ -214,6 +233,15 @@ export const savePropertyForm = createServerFn({ method: "POST" })
         await geocodeProperty(result.data);
       } catch {
         /* El mapa es opcional: nunca bloquea el guardado. */
+      }
+    }
+    // Copia el cambio en Airtable de inmediato (si falla, la sincronización programada lo reintenta).
+    if (typeof result.data === "string") {
+      try {
+        const { pushPropertyToAirtable } = await import("@/lib/airtable.server");
+        await pushPropertyToAirtable(result.data);
+      } catch (error) {
+        console.error("[airtable] push on save failed:", error instanceof Error ? error.message : error);
       }
     }
     await auditPlatform(

@@ -24,6 +24,10 @@ export function SiteHeader() {
           <Link to="/apartments" className={linkCls} activeProps={{ className: "text-foreground" }}>
             Apartments
           </Link>
+          <Link to="/partners" className={linkCls} activeProps={{ className: "text-foreground" }}>
+            <span className="hidden md:inline">Partner with us</span>
+            <span className="md:hidden">Partners</span>
+          </Link>
           {loading ? (
             <Skeleton className="h-9 w-24" />
           ) : user ? (
