@@ -90,6 +90,9 @@ function shape(r: ReviewRow) {
   };
 }
 export type OwnerReview = ReturnType<typeof shape>;
+// También los usa la API de compañías (/api/v1)
+export { reviewProjection as REVIEW_PROJECTION, shape as shapeReview };
+export type { ReviewRow };
 
 // ---------- Dueño de la propiedad ----------
 export const listOwnerReviews = createServerFn({ method: "POST" })

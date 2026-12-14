@@ -27,7 +27,9 @@ import { Route as AuthenticatedShowingsRouteImport } from './routes/_authenticat
 import { Route as ApartmentsIndexRouteImport } from './routes/apartments.index'
 import { Route as ApartmentsSlugRouteImport } from './routes/apartments.$slug'
 import { Route as ApiAirtableSyncRouteImport } from './routes/api.airtable-sync'
+import { Route as DevelopersApiRouteImport } from './routes/developers.api'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedAdminApiRouteImport } from './routes/_authenticated/admin.api'
 import { Route as AuthenticatedAdminApplicationsRouteImport } from './routes/_authenticated/admin.applications'
 import { Route as AuthenticatedAdminAuditLogRouteImport } from './routes/_authenticated/admin.audit-log'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated/admin.categories'
@@ -47,6 +49,7 @@ import { Route as AuthenticatedDashboardReportRouteImport } from './routes/_auth
 import { Route as AuthenticatedQualificationsIndexRouteImport } from './routes/_authenticated/qualifications.index'
 import { Route as AuthenticatedQualificationsIdRouteImport } from './routes/_authenticated/qualifications.$id'
 import { Route as AuthenticatedQualificationsNewRouteImport } from './routes/_authenticated/qualifications.new'
+import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 import { Route as AuthenticatedAdminApplicationsIndexRouteImport } from './routes/_authenticated/admin.applications.index'
 import { Route as AuthenticatedAdminApplicationsIdRouteImport } from './routes/_authenticated/admin.applications.$id'
 import { Route as AuthenticatedAdminApplicationsNewRouteImport } from './routes/_authenticated/admin.applications.new'
@@ -164,9 +167,19 @@ const ApiAirtableSyncRoute = ApiAirtableSyncRouteImport.update({
   path: '/api/airtable-sync',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DevelopersApiRoute = DevelopersApiRouteImport.update({
+  id: '/developers/api',
+  path: '/developers/api',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminApiRoute = AuthenticatedAdminApiRouteImport.update({
+  id: '/api',
+  path: '/api',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
 const AuthenticatedAdminApplicationsRoute =
@@ -281,6 +294,11 @@ const AuthenticatedQualificationsNewRoute =
     path: '/new',
     getParentRoute: () => AuthenticatedQualificationsRoute,
   } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminApplicationsIndexRoute =
   AuthenticatedAdminApplicationsIndexRouteImport.update({
     id: '/',
@@ -449,7 +467,9 @@ export interface FileRoutesByFullPath {
   '/showings': typeof AuthenticatedShowingsRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/api/airtable-sync': typeof ApiAirtableSyncRoute
+  '/developers/api': typeof DevelopersApiRoute
   '/apartments/': typeof ApartmentsIndexRoute
+  '/admin/api': typeof AuthenticatedAdminApiRoute
   '/admin/applications': typeof AuthenticatedAdminApplicationsRouteWithChildren
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
@@ -467,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/report': typeof AuthenticatedDashboardReportRoute
   '/qualifications/$id': typeof AuthenticatedQualificationsIdRouteWithChildren
   '/qualifications/new': typeof AuthenticatedQualificationsNewRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/applications/': typeof AuthenticatedApplicationsIndexRoute
   '/qualifications/': typeof AuthenticatedQualificationsIndexRoute
@@ -509,7 +530,9 @@ export interface FileRoutesByTo {
   '/showings': typeof AuthenticatedShowingsRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/api/airtable-sync': typeof ApiAirtableSyncRoute
+  '/developers/api': typeof DevelopersApiRoute
   '/apartments': typeof ApartmentsIndexRoute
+  '/admin/api': typeof AuthenticatedAdminApiRoute
   '/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/companies': typeof AuthenticatedAdminCompaniesRoute
@@ -520,6 +543,7 @@ export interface FileRoutesByTo {
   '/applications/new': typeof AuthenticatedApplicationsNewRoute
   '/dashboard/report': typeof AuthenticatedDashboardReportRoute
   '/qualifications/new': typeof AuthenticatedQualificationsNewRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/applications': typeof AuthenticatedApplicationsIndexRoute
   '/qualifications': typeof AuthenticatedQualificationsIndexRoute
@@ -566,7 +590,9 @@ export interface FileRoutesById {
   '/_authenticated/showings': typeof AuthenticatedShowingsRoute
   '/apartments/$slug': typeof ApartmentsSlugRoute
   '/api/airtable-sync': typeof ApiAirtableSyncRoute
+  '/developers/api': typeof DevelopersApiRoute
   '/apartments/': typeof ApartmentsIndexRoute
+  '/_authenticated/admin/api': typeof AuthenticatedAdminApiRoute
   '/_authenticated/admin/applications': typeof AuthenticatedAdminApplicationsRouteWithChildren
   '/_authenticated/admin/audit-log': typeof AuthenticatedAdminAuditLogRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRouteWithChildren
@@ -584,6 +610,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard_/report': typeof AuthenticatedDashboardReportRoute
   '/_authenticated/qualifications/$id': typeof AuthenticatedQualificationsIdRouteWithChildren
   '/_authenticated/qualifications/new': typeof AuthenticatedQualificationsNewRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/applications/': typeof AuthenticatedApplicationsIndexRoute
   '/_authenticated/qualifications/': typeof AuthenticatedQualificationsIndexRoute
@@ -632,7 +659,9 @@ export interface FileRouteTypes {
     | '/showings'
     | '/apartments/$slug'
     | '/api/airtable-sync'
+    | '/developers/api'
     | '/apartments/'
+    | '/admin/api'
     | '/admin/applications'
     | '/admin/audit-log'
     | '/admin/categories'
@@ -650,6 +679,7 @@ export interface FileRouteTypes {
     | '/dashboard/report'
     | '/qualifications/$id'
     | '/qualifications/new'
+    | '/api/v1/$'
     | '/admin/'
     | '/applications/'
     | '/qualifications/'
@@ -692,7 +722,9 @@ export interface FileRouteTypes {
     | '/showings'
     | '/apartments/$slug'
     | '/api/airtable-sync'
+    | '/developers/api'
     | '/apartments'
+    | '/admin/api'
     | '/admin/audit-log'
     | '/admin/clients'
     | '/admin/companies'
@@ -703,6 +735,7 @@ export interface FileRouteTypes {
     | '/applications/new'
     | '/dashboard/report'
     | '/qualifications/new'
+    | '/api/v1/$'
     | '/admin'
     | '/applications'
     | '/qualifications'
@@ -748,7 +781,9 @@ export interface FileRouteTypes {
     | '/_authenticated/showings'
     | '/apartments/$slug'
     | '/api/airtable-sync'
+    | '/developers/api'
     | '/apartments/'
+    | '/_authenticated/admin/api'
     | '/_authenticated/admin/applications'
     | '/_authenticated/admin/audit-log'
     | '/_authenticated/admin/categories'
@@ -766,6 +801,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard_/report'
     | '/_authenticated/qualifications/$id'
     | '/_authenticated/qualifications/new'
+    | '/api/v1/$'
     | '/_authenticated/admin/'
     | '/_authenticated/applications/'
     | '/_authenticated/qualifications/'
@@ -806,6 +842,8 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiAirtableSyncRoute: typeof ApiAirtableSyncRoute
+  DevelopersApiRoute: typeof DevelopersApiRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -936,11 +974,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAirtableSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/developers/api': {
+      id: '/developers/api'
+      path: '/developers/api'
+      fullPath: '/developers/api'
+      preLoaderRoute: typeof DevelopersApiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/api': {
+      id: '/_authenticated/admin/api'
+      path: '/api'
+      fullPath: '/admin/api'
+      preLoaderRoute: typeof AuthenticatedAdminApiRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/applications': {
@@ -1075,6 +1127,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/qualifications/new'
       preLoaderRoute: typeof AuthenticatedQualificationsNewRouteImport
       parentRoute: typeof AuthenticatedQualificationsRoute
+    }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/applications/': {
       id: '/_authenticated/admin/applications/'
@@ -1390,6 +1449,7 @@ const AuthenticatedAdminShowingsRouteWithChildren =
   )
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminApiRoute: typeof AuthenticatedAdminApiRoute
   AuthenticatedAdminApplicationsRoute: typeof AuthenticatedAdminApplicationsRouteWithChildren
   AuthenticatedAdminAuditLogRoute: typeof AuthenticatedAdminAuditLogRoute
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRouteWithChildren
@@ -1409,6 +1469,7 @@ interface AuthenticatedAdminRouteChildren {
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminApiRoute: AuthenticatedAdminApiRoute,
   AuthenticatedAdminApplicationsRoute:
     AuthenticatedAdminApplicationsRouteWithChildren,
   AuthenticatedAdminAuditLogRoute: AuthenticatedAdminAuditLogRoute,
@@ -1559,6 +1620,8 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiAirtableSyncRoute: ApiAirtableSyncRoute,
+  DevelopersApiRoute: DevelopersApiRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

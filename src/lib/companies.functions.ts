@@ -33,6 +33,8 @@ export const getCompanyContext = createServerFn({ method: "POST" })
       platform,
       company: own ? { id: own.id, name: own.name, status: own.status } : null,
       role: member.data?.status === "active" ? member.data.role : null,
+      // El dueño de la compañía administra las llaves de la API
+      isOwner: member.data?.status === "active" && member.data.is_owner === true,
       companies,
     };
   });

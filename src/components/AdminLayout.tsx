@@ -23,6 +23,7 @@ import {
   ScrollText,
   ClipboardCheck,
   Activity,
+  Code2,
   type LucideIcon,
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -33,6 +34,7 @@ import { isAdminPage } from "@/lib/navigation-layout";
 import { AccountMenu } from "@/components/site/AccountMenu";
 import { LanguageSwitcher } from "@/components/site/LanguageSwitcher";
 import { CompanyBanner, CompanySwitcher } from "@/components/admin/CompanySwitcher";
+import { useCompanyContext } from "@/hooks/useCompany";
 
 type NavPath =
   | "/"
@@ -49,7 +51,8 @@ type NavPath =
   | "/admin/audit-log"
   | "/admin/companies"
   | "/admin/owner-reviews"
-  | "/admin/company-activity";
+  | "/admin/company-activity"
+  | "/admin/api";
 type NavItem = { title: string; to: NavPath; Icon: LucideIcon };
 type NavGroup = { key: string; title: string; Icon: LucideIcon; items: NavItem[] };
 
@@ -90,6 +93,8 @@ const groups: NavGroup[] = [
     items: [
       { title: "Application reviews", to: "/admin/owner-reviews", Icon: FileCheck2 },
       { title: "Company activity", to: "/admin/company-activity", Icon: Activity },
+      // Solo el dueño de la compañía y el Super Admin
+      { title: "API", to: "/admin/api", Icon: Code2 },
     ],
   },
   {
@@ -124,6 +129,7 @@ const prefixActive = new Set<string>([
   "/admin/showings",
   "/admin/companies",
   "/admin/owner-reviews",
+  "/admin/api",
 ]);
 
 const GROUPS_KEY = "jcm.adminNav.groups";
@@ -143,10 +149,13 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const { user, profile, signOut, modules = [] } = useAuth();
   // Super Admin ve todo; los demás (incluido Admin) ven los módulos que tengan asignados.
   const superAdmin = (profile?.role ?? "").split(",").some((role) => role.trim() === "super_admin");
+  const company = useCompanyContext();
   const allowed = (item: NavItem) =>
-    !item.to.startsWith("/admin/") ||
-    superAdmin ||
-    (!platformOnly.has(item.to) && modules.includes(item.to.slice(7).replace(/-/g, "_")));
+    item.to === "/admin/api"
+      ? superAdmin || company.data?.isOwner === true
+      : !item.to.startsWith("/admin/") ||
+        superAdmin ||
+        (!platformOnly.has(item.to) && modules.includes(item.to.slice(7).replace(/-/g, "_")));
   const visibleGroups = groups
     .map((g) => ({ ...g, items: g.items.filter(allowed) }))
     .filter((g) => g.items.length > 0);
