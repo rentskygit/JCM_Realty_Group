@@ -28,6 +28,8 @@ export const DEFAULT_LEAD_PASSWORD = "looking_home";
 export const PHONE_EMAIL_DOMAIN = "phone.jcmrealtygroup.com";
 // Cuentas nuevas por ejecución (cada 5 minutos); el resto sigue en la próxima.
 const MAX_NEW_USERS = 60;
+// Cuentas sin vínculo que se reparan por ejecución
+const MAX_REPAIR = 300;
 const MAX_IMPORT_PAGES = 3;
 const MAX_CHANGE_PAGES = 5;
 const MAX_PUSH_BATCHES = 15;
@@ -45,6 +47,7 @@ type Link = {
 };
 type Account = {
   user_id: string;
+  source: string | null;
   pending: boolean;
   placeholder_email: boolean;
   login_phone: string | null;
@@ -280,7 +283,16 @@ function linkRow(userId: string, rec: LeadRecord, airHash: string, webHash: stri
     synced_at: new Date().toISOString(),
   };
 }
-async function saveLinks(rows: ReturnType<typeof linkRow>[]) {
+async function saveLinks(input: ReturnType<typeof linkRow>[]) {
+  // Una cuenta (y un registro de Airtable) solo puede aparecer una vez por envío:
+  // si hay varias filas, queda la última (la del lead más reciente).
+  const byUser = new Map<string, ReturnType<typeof linkRow>>();
+  for (const row of input) {
+    for (const [user, other] of byUser)
+      if (other.record_id === row.record_id && user !== row.user_id) byUser.delete(user);
+    byUser.set(row.user_id, row);
+  }
+  const rows = [...byUser.values()];
   for (const part of chunks(rows, 200)) {
     const r = await supabaseAdmin
       .from("airtable_lead_links")
@@ -325,6 +337,7 @@ function newLeadFields(p: Profile): Fields {
 
 export type LeadsSyncResult = {
   skipped?: boolean;
+  repairedLinks: number;
   createdUsers: number;
   linkedUsers: number;
   updatedWeb: number;
@@ -336,6 +349,7 @@ export type LeadsSyncResult = {
 
 export async function runLeadsSync(): Promise<LeadsSyncResult> {
   const result: LeadsSyncResult = {
+    repairedLinks: 0,
     createdUsers: 0,
     linkedUsers: 0,
     updatedWeb: 0,
@@ -372,7 +386,7 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
       pages<Account>((a, b) =>
         supabaseAdmin
           .from("client_accounts")
-          .select("user_id,pending,placeholder_email,login_phone")
+          .select("user_id,source,pending,placeholder_email,login_phone")
           .order("user_id")
           .range(a, b),
       ),
@@ -399,6 +413,38 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
     const linkByUser = new Map(links.map((l) => [l.user_id, l]));
     const linkUpdates: ReturnType<typeof linkRow>[] = [];
     const webAccountMarks: { id: string; fields: Fields }[] = [];
+
+    // ---------- 0) Reparación: clientes sin vínculo cuyo lead ya está marcado en Airtable ----------
+    // (una sincronización anterior marcó el lead en Airtable pero no alcanzó a guardar el vínculo)
+    const orphans = profiles
+      .filter((p) => isClient(p.id) && !linkByUser.has(p.id))
+      .slice(0, MAX_REPAIR)
+      .map((p) => p.id);
+    // Solo a los clientes ya revisados aquí se les puede crear un lead nuevo (paso D)
+    const checked = new Set(orphans);
+    const repaired = new Set<string>();
+    for (const part of chunks(orphans, 30)) {
+      const formula = `OR(${part.map((id) => `{Web Account}='${id}'`).join(",")})`;
+      const found = await listLeads(formula, 2);
+      for (const rec of found.records) {
+        const userId = text(rec.fields[LEAD.webAccount]);
+        const profile = userId ? profileById.get(userId) : undefined;
+        if (!userId || !profile) continue;
+        const current = linkByUser.get(userId);
+        if (current?.record_created_at && current.record_created_at >= rec.createdTime) continue;
+        const row = linkRow(
+          userId,
+          rec,
+          await sha(canonFromLead(rec.fields)),
+          await sha(canonFromProfile(profile)),
+        );
+        linkByUser.set(userId, row);
+        linkUpdates.push(row);
+        repaired.add(userId);
+      }
+    }
+    result.repairedLinks = repaired.size;
+    await saveLinks(linkUpdates.splice(0));
 
     // ---------- A) Leads nuevos (sin "Web Account") → cuentas ----------
     const fresh = await listLeads(`{Web Account} = ''`, MAX_IMPORT_PAGES);
@@ -500,8 +546,10 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
       webAccountMarks.push({ id: rec.id, fields: { [LEAD.webAccount]: userId } });
     }
     if (fresh.more) result.importPending = true;
-    if (webAccountMarks.length) await patchLeads(webAccountMarks);
+    // Primero los vínculos y luego la marca en Airtable: si algo falla, el lead se reintenta
+    // en vez de quedar marcado sin vínculo.
     await saveLinks(linkUpdates.splice(0));
+    if (webAccountMarks.length) await patchLeads(webAccountMarks);
 
     // ---------- B) Cambios en Airtable → web ----------
     let holdSince = false;
@@ -612,7 +660,12 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
     // para no duplicar a quien ya estaba en Airtable).
     if (!result.importPending) {
       const unlinked = profiles.filter(
-        (p) => isClient(p.id) && !linkByUser.has(p.id) && !accountByUser.get(p.id)?.pending,
+        (p) =>
+          isClient(p.id) &&
+          !linkByUser.has(p.id) &&
+          !accountByUser.get(p.id)?.pending &&
+          // Ya se buscó en Airtable y no tiene lead (así no se duplica)
+          checked.has(p.id),
       );
       const createNow = unlinked.slice(0, Math.max(0, batches) * 10);
       if (createNow.length) {

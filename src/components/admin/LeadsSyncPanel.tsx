@@ -28,7 +28,7 @@ export function LeadsSyncPanel() {
       else if (r.errors.length) toast.error(`Leads sync finished with errors: ${r.errors[0]}`);
       else
         toast.success(
-          `Leads synced: ${r.createdUsers} accounts created, ${r.linkedUsers} linked, ${r.updatedWeb} updated here, ${r.updatedAirtable + r.createdLeads} sent to Airtable${r.importPending ? " · more to import on the next sync" : ""}.`,
+          `Leads synced: ${r.createdUsers} accounts created, ${r.linkedUsers} linked,${r.repairedLinks ? ` ${r.repairedLinks} links repaired,` : ""} ${r.updatedWeb} updated here, ${r.updatedAirtable + r.createdLeads} sent to Airtable${r.importPending ? " · more to import on the next sync" : ""}.`,
         );
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["airtable-sync"] }),
