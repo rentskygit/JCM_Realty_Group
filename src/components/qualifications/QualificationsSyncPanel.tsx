@@ -29,7 +29,7 @@ export function QualificationsSyncPanel() {
         toast.error(`Qualifications sync finished with errors: ${r.errors[0]}`);
       else
         toast.success(
-          `Qualifications synced: ${r.imported} imported (${r.linkedToClients} linked to clients), ${r.updatedWeb} updated here, ${r.updatedAirtable + r.createdAirtable} sent to Airtable${r.importPending ? " · more to import on the next sync" : ""}.`,
+          `Qualifications synced: ${r.imported} imported (${r.linkedToClients} linked to clients), ${r.updatedWeb} updated here, ${r.updatedAirtable + r.createdAirtable} sent to Airtable${r.importPending ? " · more to import on the next sync" : ""}${r.fullCheck ? ` · full check: ${r.fullCheck.remaining} left` : ""}.`,
         );
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["airtable-sync"] }),

@@ -33,6 +33,9 @@ const MAX_REPAIR = 300;
 const MAX_IMPORT_PAGES = 3;
 const MAX_CHANGE_PAGES = 5;
 const MAX_PUSH_BATCHES = 15;
+// Revisión completa nocturna: leads vinculados revisados por ejecución
+const FULL_CHUNK = 500;
+const FULL_FETCH = 80;
 
 type Fields = Record<string, unknown>;
 type LeadRecord = { id: string; createdTime: string; fields: Fields };
@@ -344,6 +347,8 @@ export type LeadsSyncResult = {
   updatedAirtable: number;
   createdLeads: number;
   importPending: boolean;
+  /** Revisión completa en curso: revisados en esta ejecución y los que faltan */
+  fullCheck?: { checked: number; remaining: number };
   errors: string[];
 };
 
@@ -390,7 +395,7 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
           .order("user_id")
           .range(a, b),
       ),
-      supabaseAdmin.from("airtable_leads_state").select("modified_since").eq("id", 1).maybeSingle(),
+      supabaseAdmin.from("airtable_leads_state").select("*").eq("id", 1).maybeSingle(),
     ]);
 
     // Solo clientes "puros" (sin otro rol)
@@ -552,76 +557,108 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
     if (webAccountMarks.length) await patchLeads(webAccountMarks);
 
     // ---------- B) Cambios en Airtable → web ----------
-    let holdSince = false;
+    const linkByRecord = new Map([...linkByUser.values()].map((l) => [l.record_id, l]));
+    const seen = new Set<string>();
+    const applyLead = async (rec: LeadRecord) => {
+      seen.add(rec.id);
+      const link = linkByRecord.get(rec.id);
+      if (!link) return;
+      const profile = profileById.get(link.user_id);
+      if (!profile || !isClient(link.user_id)) return;
+      const c = canonFromLead(rec.fields);
+      const airHash = await sha(c);
+      const webHash = await sha(canonFromProfile(profile));
+      const stage = text(rec.fields[LEAD.stage]);
+      if (stage !== link.lead_stage)
+        await setPipeline(companyId, link.user_id, pipelineFromStage(stage));
+      const airChanged = airHash !== link.airtable_hash;
+      const webChanged = webHash !== link.web_hash;
+      let finalWebHash = webHash;
+      if (airChanged && !webChanged) {
+        const name = [c.first, c.last].filter(Boolean).join(" ") || profile.name;
+        const values: Record<string, unknown> = { name, phone: c.phone ?? profile.phone };
+        const account = accountByUser.get(link.user_id);
+        // El email de la cuenta solo cambia desde Airtable si aún no la activó.
+        if (
+          account?.pending &&
+          c.email &&
+          c.email !== normalizeEmail(profile.email) &&
+          !userByEmail.has(c.email)
+        ) {
+          const upd = await supabaseAdmin.auth.admin.updateUserById(link.user_id, {
+            email: c.email,
+            email_confirm: true,
+          });
+          if (!upd.error) {
+            values["email"] = c.email;
+            await supabaseAdmin
+              .from("client_accounts")
+              .update({ placeholder_email: false })
+              .eq("user_id", link.user_id);
+          }
+        }
+        const updated = await supabaseAdmin.from("profiles").update(values).eq("id", link.user_id);
+        if (updated.error) {
+          result.errors.push(`Profile ${link.user_id}: ${updated.error.message}`);
+          return;
+        }
+        const next = { ...profile, ...(values as Partial<Profile>) };
+        profileById.set(link.user_id, next);
+        finalWebHash = await sha(canonFromProfile(next));
+        result.updatedWeb += 1;
+      }
+      let row: ReturnType<typeof linkRow> | null = null;
+      if (airChanged && !webChanged) row = linkRow(link.user_id, rec, airHash, finalWebHash);
+      else if (stage !== link.lead_stage)
+        row = linkRow(link.user_id, rec, link.airtable_hash ?? airHash, link.web_hash);
+      if (row) {
+        linkUpdates.push(row);
+        linkByUser.set(link.user_id, row);
+        linkByRecord.set(rec.id, row);
+      }
+    };
+    let fullCursor = (state.data?.full_cursor ?? null) as string | null;
     const since = state.data?.modified_since ?? null;
     if (since) {
       const changed = await listLeads(
         `AND({Web Account} != '', IS_AFTER(LAST_MODIFIED_TIME(), '${new Date(since).toISOString()}'))`,
         MAX_CHANGE_PAGES,
       );
-      const linkByRecord = new Map([...linkByUser.values()].map((l) => [l.record_id, l]));
-      for (const rec of changed.records) {
-        const link = linkByRecord.get(rec.id);
-        if (!link) continue;
-        const profile = profileById.get(link.user_id);
-        if (!profile || !isClient(link.user_id)) continue;
-        const c = canonFromLead(rec.fields);
-        const airHash = await sha(c);
-        const webHash = await sha(canonFromProfile(profile));
-        const stage = text(rec.fields[LEAD.stage]);
-        if (stage !== link.lead_stage)
-          await setPipeline(companyId, link.user_id, pipelineFromStage(stage));
-        const airChanged = airHash !== link.airtable_hash;
-        const webChanged = webHash !== link.web_hash;
-        let finalWebHash = webHash;
-        if (airChanged && !webChanged) {
-          const name = [c.first, c.last].filter(Boolean).join(" ") || profile.name;
-          const values: Record<string, unknown> = { name, phone: c.phone ?? profile.phone };
-          const account = accountByUser.get(link.user_id);
-          // El email de la cuenta solo cambia desde Airtable si aún no la activó.
-          if (
-            account?.pending &&
-            c.email &&
-            c.email !== normalizeEmail(profile.email) &&
-            !userByEmail.has(c.email)
-          ) {
-            const upd = await supabaseAdmin.auth.admin.updateUserById(link.user_id, {
-              email: c.email,
-              email_confirm: true,
-            });
-            if (!upd.error) {
-              values["email"] = c.email;
-              await supabaseAdmin
-                .from("client_accounts")
-                .update({ placeholder_email: false })
-                .eq("user_id", link.user_id);
-            }
-          }
-          const updated = await supabaseAdmin
-            .from("profiles")
-            .update(values)
-            .eq("id", link.user_id);
-          if (updated.error) {
-            result.errors.push(`Profile ${link.user_id}: ${updated.error.message}`);
-            continue;
-          }
-          const next = { ...profile, ...(values as Partial<Profile>) };
-          profileById.set(link.user_id, next);
-          finalWebHash = await sha(canonFromProfile(next));
-          result.updatedWeb += 1;
-        }
-        let row: ReturnType<typeof linkRow> | null = null;
-        if (airChanged && !webChanged) row = linkRow(link.user_id, rec, airHash, finalWebHash);
-        else if (stage !== link.lead_stage)
-          row = linkRow(link.user_id, rec, link.airtable_hash ?? airHash, link.web_hash);
-        if (row) {
-          linkUpdates.push(row);
-          linkByUser.set(link.user_id, row);
-          linkByRecord.set(rec.id, row);
-        }
-      }
-      if (changed.more) holdSince = true;
+      for (const rec of changed.records) await applyLead(rec);
+      // Demasiados cambios para una sola vez: el resto lo cubre la revisión completa.
+      if (changed.more && fullCursor === null) fullCursor = "";
       await saveLinks(linkUpdates.splice(0));
+    }
+
+    // ---------- B2) Revisión completa (cada noche): todos los leads vinculados, por partes ----------
+    if (fullCursor !== null) {
+      const cursor = fullCursor;
+      const ordered = [...linkByUser.values()]
+        .filter((l) => l.user_id > cursor)
+        .sort((a, b) => (a.user_id < b.user_id ? -1 : 1));
+      const part = ordered.slice(0, FULL_CHUNK);
+      for (const ids of chunks(
+        part.map((l) => l.record_id).filter((id) => !seen.has(id)),
+        FULL_FETCH,
+      )) {
+        const { records } = await listLeads(
+          `OR(${ids.map((id) => `RECORD_ID()='${id}'`).join(",")})`,
+          1,
+        );
+        for (const rec of records) await applyLead(rec);
+      }
+      await saveLinks(linkUpdates.splice(0));
+      result.fullCheck = { checked: part.length, remaining: ordered.length - part.length };
+      const done = part.length === ordered.length;
+      fullCursor = done ? null : part[part.length - 1]!.user_id;
+      await supabaseAdmin
+        .from("airtable_leads_state")
+        .update(
+          done
+            ? { full_cursor: null, full_done_at: new Date().toISOString() }
+            : { full_cursor: fullCursor },
+        )
+        .eq("id", 1);
     }
 
     // ---------- C) Cambios de la web → Airtable ----------
@@ -688,11 +725,10 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
     await saveLinks(linkUpdates.splice(0));
 
     // Próxima búsqueda de cambios: desde el inicio de esta ejecución (con margen)
-    if (!holdSince)
-      await supabaseAdmin
-        .from("airtable_leads_state")
-        .update({ modified_since: new Date(startedAt.getTime() - 2 * 60 * 1000).toISOString() })
-        .eq("id", 1);
+    await supabaseAdmin
+      .from("airtable_leads_state")
+      .update({ modified_since: new Date(startedAt.getTime() - 2 * 60 * 1000).toISOString() })
+      .eq("id", 1);
   } catch (e) {
     result.errors.push(e instanceof Error ? e.message : String(e));
   } finally {

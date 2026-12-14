@@ -58,17 +58,26 @@ export type Database = {
       }
       airtable_leads_state: {
         Row: {
+          full_cursor: string | null
+          full_done_at: string | null
+          full_started_at: string | null
           id: number
           modified_since: string | null
           running_since: string | null
         }
         ComputedFields: never
         Insert: {
+          full_cursor?: string | null
+          full_done_at?: string | null
+          full_started_at?: string | null
           id?: number
           modified_since?: string | null
           running_since?: string | null
         }
         Update: {
+          full_cursor?: string | null
+          full_done_at?: string | null
+          full_started_at?: string | null
           id?: number
           modified_since?: string | null
           running_since?: string | null
@@ -273,6 +282,9 @@ export type Database = {
       }
       airtable_qualifications_state: {
         Row: {
+          full_cursor: string | null
+          full_done_at: string | null
+          full_started_at: string | null
           id: number
           import_done: boolean
           modified_since: string | null
@@ -280,12 +292,18 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          full_cursor?: string | null
+          full_done_at?: string | null
+          full_started_at?: string | null
           id?: number
           import_done?: boolean
           modified_since?: string | null
           running_since?: string | null
         }
         Update: {
+          full_cursor?: string | null
+          full_done_at?: string | null
+          full_started_at?: string | null
           id?: number
           import_done?: boolean
           modified_since?: string | null

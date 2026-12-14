@@ -50,8 +50,76 @@ function writeCookie(value: string | null) {
   }
 }
 
-// Google Translate cambia el texto de la página por fuera de React; esto evita que React
-// falle al actualizar nodos que el traductor movió (problema conocido de React + Translate).
+// ---------------------------------------------------------------------------------------
+// Google Translate cambia el texto de la página por fuera de React. Dos problemas conocidos:
+//  1) React falla al actualizar nodos que el traductor movió → se protegen removeChild/insertBefore.
+//  2) Lo que React muestra o cambia DESPUÉS de traducir (paneles que cargan luego, botones que
+//     cambian de texto, avisos) se queda en inglés o con el texto viejo. Para eso:
+//     - se recuerda qué <font> de Google reemplazó cada texto de React;
+//     - si React cambia un texto ya traducido, se devuelve el texto original a su lugar;
+//     - y se le pide a Google que traduzca de nuevo lo que quedó sin traducir.
+// ---------------------------------------------------------------------------------------
+let activeLanguage: string | null = null;
+const replacedBy = new WeakMap<Text, Element>();
+let retranslateTimer: ReturnType<typeof setTimeout> | null = null;
+let lastRetranslate = 0;
+// Mientras Google trabaja (justo después de pedirle traducir) sus propios cambios no cuentan;
+// así no se entra en un ciclo. Si hubo cambios en ese rato, se revisa una vez más al final.
+let busyUntil = 0;
+let changedWhileBusy = false;
+let followUps = 0;
+
+const isGoogleNode = (node: Node | null) => {
+  for (let n: Node | null = node; n; n = n.parentNode) {
+    if (n.nodeType !== 1) continue;
+    const el = n as Element;
+    if (el.tagName === "FONT") return true;
+    if (el.id === "google_translate_element" || el.classList.contains("skiptranslate")) return true;
+    if (el.classList.contains("notranslate") || el.getAttribute("translate") === "no") return true;
+  }
+  return false;
+};
+
+// source: "react" = React cambió un texto (siempre cuenta); "observer" = algo nuevo apareció en
+// la página (mientras Google trabaja puede ser suyo); "followUp" = revisión final.
+function scheduleRetranslate(source: "react" | "observer" | "followUp") {
+  if (!activeLanguage) return;
+  if (source === "observer" && Date.now() < busyUntil) {
+    changedWhileBusy = true;
+    return;
+  }
+  if (source !== "followUp") followUps = 0;
+  if (retranslateTimer) return;
+  // Agrupa los cambios y no lo hace más de una vez por segundo
+  const wait = Math.max(350, 1000 - (Date.now() - lastRetranslate));
+  retranslateTimer = setTimeout(() => {
+    retranslateTimer = null;
+    lastRetranslate = Date.now();
+    const combo = document.querySelector<HTMLSelectElement>("select.goog-te-combo");
+    if (!combo || !activeLanguage) return;
+    combo.value = activeLanguage;
+    busyUntil = Date.now() + 1500;
+    changedWhileBusy = false;
+    combo.dispatchEvent(new Event("change"));
+    // Lo que cambió mientras Google trabajaba se revisa al final (máximo 2 veces seguidas).
+    setTimeout(() => {
+      if (changedWhileBusy && followUps < 2) {
+        followUps += 1;
+        scheduleRetranslate("followUp");
+      }
+    }, 1600);
+  }, wait);
+}
+
+// Si React cambió un texto que Google ya había reemplazado, vuelve a ponerlo en su lugar.
+function restoreText(text: Text) {
+  if (text.isConnected) return;
+  const font = replacedBy.get(text);
+  replacedBy.delete(text);
+  const parent = font?.parentNode;
+  if (font && parent && font.isConnected) parent.replaceChild(text, font);
+}
+
 function protectReactFromTranslator() {
   const proto = Node.prototype as Node & { __jcmPatched?: boolean };
   if (proto.__jcmPatched) return;
@@ -59,13 +127,83 @@ function protectReactFromTranslator() {
   const removeChild = proto.removeChild;
   proto.removeChild = function <T extends Node>(this: Node, child: T): T {
     if (child.parentNode !== this) return child;
+    // Google pone su <font> antes del texto y luego quita el texto: se anota el reemplazo.
+    if (activeLanguage && child.nodeType === 3) {
+      const prev = child.previousSibling;
+      if (prev && prev.nodeType === 1 && (prev as Element).tagName === "FONT")
+        replacedBy.set(child as unknown as Text, prev as Element);
+    }
     return removeChild.call(this, child) as T;
+  };
+  const replaceChild = proto.replaceChild;
+  proto.replaceChild = function <T extends Node>(this: Node, node: Node, child: T): T {
+    if (child.parentNode !== this) return child;
+    if (
+      activeLanguage &&
+      child.nodeType === 3 &&
+      node.nodeType === 1 &&
+      (node as Element).tagName === "FONT"
+    )
+      replacedBy.set(child as unknown as Text, node as Element);
+    return replaceChild.call(this, node, child) as T;
+  };
+  // Por si Google usa remove() en vez de removeChild()
+  const textProto = CharacterData.prototype;
+  const remove = textProto.remove;
+  textProto.remove = function (this: CharacterData) {
+    if (activeLanguage && this.nodeType === 3) {
+      const prev = this.previousSibling;
+      if (prev && prev.nodeType === 1 && (prev as Element).tagName === "FONT")
+        replacedBy.set(this as Text, prev as Element);
+    }
+    return remove.call(this);
   };
   const insertBefore = proto.insertBefore;
   proto.insertBefore = function <T extends Node>(this: Node, node: T, ref: Node | null): T {
-    if (ref && ref.parentNode !== this) return node;
+    if (ref && ref.parentNode !== this) {
+      // React quiere insertar junto a un texto que Google reemplazó: se restaura primero.
+      if (ref.nodeType === 3) restoreText(ref as unknown as Text);
+      if (ref.parentNode !== this) return node;
+    }
     return insertBefore.call(this, node, ref) as T;
   };
+  // React cambia los textos con nodeValue / data: si el texto estaba traducido, se restaura
+  // el original (con el valor nuevo) y se pide traducirlo de nuevo.
+  for (const [owner, key] of [
+    [Node.prototype, "nodeValue"],
+    [CharacterData.prototype, "data"],
+    [Node.prototype, "textContent"],
+  ] as const) {
+    const desc = Object.getOwnPropertyDescriptor(owner, key);
+    if (!desc?.set || !desc.get) continue;
+    const set = desc.set;
+    Object.defineProperty(owner, key, {
+      ...desc,
+      set(this: Node, value: string | null) {
+        set.call(this, value);
+        if (!activeLanguage || this.nodeType !== 3) return;
+        const text = this as Text;
+        if (!text.isConnected) restoreText(text);
+        if (text.isConnected && !isGoogleNode(text.parentNode)) scheduleRetranslate("react");
+      },
+    });
+  }
+}
+
+// Vigila lo que React agrega después de traducir (paneles, botones, avisos, diálogos).
+function watchNewContent() {
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (isGoogleNode(m.target)) continue;
+      if (m.type === "characterData") return scheduleRetranslate("observer");
+      for (const node of m.addedNodes) {
+        if (node.nodeType === 1 && (node as Element).tagName === "FONT") continue;
+        if (node.nodeType === 1 && isGoogleNode(node)) continue;
+        if ((node.textContent ?? "").trim()) return scheduleRetranslate("observer");
+      }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 }
 
 type GoogleWindow = {
@@ -116,6 +254,8 @@ async function startTranslator() {
   const TranslateElement = w.google?.translate?.TranslateElement;
   if (initialized || !TranslateElement) return;
   initialized = true;
+  activeLanguage = currentLanguage(document.cookie);
+  if (activeLanguage === "en") activeLanguage = null;
   protectReactFromTranslator();
   if (!document.getElementById("google_translate_element")) {
     const holder = document.createElement("div");
@@ -132,6 +272,7 @@ async function startTranslator() {
     },
     "google_translate_element",
   );
+  if (activeLanguage) watchNewContent();
 }
 
 export function LanguageSwitcher() {

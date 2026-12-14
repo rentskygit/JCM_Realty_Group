@@ -89,6 +89,8 @@ export const Q = {
 const MAX_IMPORT_PAGES = 2;
 const MAX_CHANGE_PAGES = 5;
 const MAX_PUSH = 150;
+// Revisión completa nocturna: qualifications vinculadas revisadas por ejecución
+const FULL_CHUNK = 300;
 
 type Fields = Record<string, unknown>;
 type Rec = { id: string; createdTime: string; fields: Fields };
@@ -675,6 +677,8 @@ export type QualificationsSyncResult = {
   updatedAirtable: number;
   createdAirtable: number;
   importPending: boolean;
+  /** Revisión completa en curso: revisadas en esta ejecución y las que faltan */
+  fullCheck?: { checked: number; remaining: number };
   errors: string[];
 };
 
@@ -734,11 +738,7 @@ export async function runQualificationsSync(): Promise<QualificationsSyncResult>
           .order("qualification_id")
           .range(a, b),
       ),
-      supabaseAdmin
-        .from("airtable_qualifications_state")
-        .select("modified_since,import_done")
-        .eq("id", 1)
-        .maybeSingle(),
+      supabaseAdmin.from("airtable_qualifications_state").select("*").eq("id", 1).maybeSingle(),
     ]);
 
     // Clientes "puros" (sin otro rol), por email y teléfono
@@ -864,37 +864,63 @@ export async function runQualificationsSync(): Promise<QualificationsSyncResult>
     if (marks.length) await patchRecords(marks);
 
     // ---------- B) Cambios en Airtable → web ----------
-    let holdSince = false;
     const handled = new Set<string>();
+    const seen = new Set<string>();
     const linkByRecord = new Map([...linkByQual.values()].map((l) => [l.record_id, l]));
+    const applyRecord = async (rec: Rec) => {
+      seen.add(rec.id);
+      const link = linkByRecord.get(rec.id);
+      const q = link ? qualById.get(link.qualification_id) : undefined;
+      if (!link || !q) return;
+      const air = qualificationFromAirtable(rec.fields);
+      const airHash = await hash(air);
+      if (airHash === link.airtable_hash) return;
+      handled.add(q.id);
+      const webChanged = (await hash(q.data)) !== link.web_hash;
+      if (webChanged && !airtableIsNewer(rec, q.updated_at)) return; // la web gana: va en el paso C
+      const webData = mergeFromAirtable(q.data, air);
+      if (stable(webData) !== stable(q.data)) {
+        q.updated_at = await setWebData(q.id, webData);
+        q.data = webData;
+        result.updatedWeb += 1;
+      }
+      const row = await linkRow(q.id, rec, webData);
+      linkUpdates.push(row);
+      linkByQual.set(q.id, row);
+    };
+    let fullCursor = (state.data?.full_cursor ?? null) as string | null;
     const since = state.data?.modified_since ?? null;
     if (since) {
       const changed = await listRecords(
         `AND({Web Qualification} != '', IS_AFTER(LAST_MODIFIED_TIME(), '${new Date(since).toISOString()}'))`,
         MAX_CHANGE_PAGES,
       );
-      for (const rec of changed.records) {
-        const link = linkByRecord.get(rec.id);
-        const q = link ? qualById.get(link.qualification_id) : undefined;
-        if (!link || !q) continue;
-        const air = qualificationFromAirtable(rec.fields);
-        const airHash = await hash(air);
-        if (airHash === link.airtable_hash) continue;
-        handled.add(q.id);
-        const webChanged = (await hash(q.data)) !== link.web_hash;
-        if (webChanged && !airtableIsNewer(rec, q.updated_at)) continue; // la web gana: va en el paso C
-        const webData = mergeFromAirtable(q.data, air);
-        if (stable(webData) !== stable(q.data)) {
-          q.updated_at = await setWebData(q.id, webData);
-          q.data = webData;
-          result.updatedWeb += 1;
-        }
-        const row = await linkRow(q.id, rec, webData);
-        linkUpdates.push(row);
-        linkByQual.set(q.id, row);
-      }
-      if (changed.more) holdSince = true;
+      for (const rec of changed.records) await applyRecord(rec);
+      // Demasiados cambios para una sola vez: el resto lo cubre la revisión completa.
+      if (changed.more && fullCursor === null) fullCursor = "";
       await saveLinks(linkUpdates.splice(0));
+    }
+
+    // ---------- B2) Revisión completa (cada noche): todas las vinculadas, por partes ----------
+    if (fullCursor !== null) {
+      const cursor = fullCursor;
+      const ordered = [...linkByQual.values()]
+        .filter((l) => l.qualification_id > cursor)
+        .sort((a, b) => (a.qualification_id < b.qualification_id ? -1 : 1));
+      const part = ordered.slice(0, FULL_CHUNK);
+      const current = await recordsById(part.map((l) => l.record_id).filter((id) => !seen.has(id)));
+      for (const rec of current.values()) await applyRecord(rec);
+      await saveLinks(linkUpdates.splice(0));
+      result.fullCheck = { checked: part.length, remaining: ordered.length - part.length };
+      const done = part.length === ordered.length;
+      await supabaseAdmin
+        .from("airtable_qualifications_state")
+        .update(
+          done
+            ? { full_cursor: null, full_done_at: new Date().toISOString() }
+            : { full_cursor: part[part.length - 1]!.qualification_id },
+        )
+        .eq("id", 1);
     }
 
     // ---------- C) Cambios de la web → Airtable ----------
@@ -957,9 +983,7 @@ export async function runQualificationsSync(): Promise<QualificationsSyncResult>
       .from("airtable_qualifications_state")
       .update({
         import_done: importDone,
-        ...(holdSince
-          ? {}
-          : { modified_since: new Date(startedAt.getTime() - 2 * 60 * 1000).toISOString() }),
+        modified_since: new Date(startedAt.getTime() - 2 * 60 * 1000).toISOString(),
       })
       .eq("id", 1);
   } catch (e) {
