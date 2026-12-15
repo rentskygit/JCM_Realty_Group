@@ -324,6 +324,18 @@ function match(method: string, path: string) {
   );
 }
 
+// ---------- Asistente (chatbot) ----------
+// Solo lectura y con los permisos del usuario que pregunta (no los del dueño de la compañía).
+export const READ_ROUTES = ROUTES.filter((r) => r.method === "GET" && r.path !== "/me").map(
+  (r) => ({ path: r.path, module: r.module }),
+);
+export async function runReadRoute(ctx: ApiContext, path: string) {
+  const { route, params } = match("GET", path);
+  if (route.path === "/me") throw new ApiError(404, "not_found", "Not available.");
+  if (route.module) await requireModule(ctx, route.module);
+  return route.handler(ctx, params, ctx.request);
+}
+
 // Atiende una solicitud a /api/v1/<path>
 export async function handleApiRequest(request: Request, path: string) {
   const started = Date.now();

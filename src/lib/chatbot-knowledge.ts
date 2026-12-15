@@ -3,7 +3,15 @@
 // Solo información pública: nunca datos de usuarios ni notas internas.
 
 export type ChatAction = { label: string; url: string };
-export type ChatReply = { message: string; quickReplies: string[]; actions: ChatAction[] };
+export type ChatReply = {
+  message: string;
+  quickReplies: string[];
+  actions: ChatAction[];
+  /** "ai" = respondió OpenAI; si falta, respondió el modo básico por palabras clave */
+  mode?: "ai";
+  /** Solo para el Super Admin: por qué el asistente no está usando la IA */
+  notice?: string;
+};
 type Entry = {
   id: string;
   keywords: string[];

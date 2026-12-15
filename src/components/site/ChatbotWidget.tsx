@@ -5,8 +5,9 @@ import { MessageCircle, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sendChatMessage } from "@/lib/chatbot.functions";
+import { welcomeQuickReplies } from "@/lib/chatbot-guide";
 import { CHAT_BOT_NAME, CHAT_WELCOME, safeChatUrl, type ChatAction } from "@/lib/chatbot-knowledge";
-import { isAdminPage } from "@/lib/navigation-layout";
+import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 
 type Message = {
@@ -14,10 +15,11 @@ type Message = {
   content: string;
   quickReplies?: string[];
   actions?: ChatAction[];
+  notice?: string;
 };
 
 const TOKEN =
-  /(\/(?:apartments|qualifications|applications|register|login|profile|showings|dashboard)(?:\/[a-z0-9-]+)*|[\w.+-]+@[\w-]+\.[\w.]+)/gi;
+  /(\/(?:apartments|qualifications|applications|register|login|profile|showings|dashboard|partners|forgot-password|developers|admin)(?:\/[a-z0-9-]+)*|[\w.+-]+@[\w-]+\.[\w.]+)/gi;
 
 // Enlace interno sin recargar la página (las rutas vienen del texto del asistente).
 function InternalLink({
@@ -69,22 +71,59 @@ function RichText({ text, onNavigate }: { text: string; onNavigate: () => void }
   return <>{nodes}</>;
 }
 
+// Saludo según quién usa el chat (el servidor vuelve a verificar los permisos en cada pregunta).
+function welcome(
+  kind: "guest" | "client" | "staff",
+  name: string | null,
+  modules: string[],
+  superAdmin: boolean,
+): Message {
+  const hi = name ? `Hi ${name.split(" ")[0]}! ` : "Hi! ";
+  const content =
+    kind === "guest"
+      ? CHAT_WELCOME.message
+      : kind === "client"
+        ? `${hi}I'm ${CHAT_BOT_NAME}. I can help you with available apartments, your qualification, your showings and your application.`
+        : `${hi}I'm ${CHAT_BOT_NAME}. Ask me how to do anything in the modules you have access to, or about your data (clients, showings, properties…).`;
+  return {
+    role: "assistant",
+    content,
+    quickReplies:
+      kind === "guest"
+        ? CHAT_WELCOME.quickReplies
+        : welcomeQuickReplies({ kind, modules, superAdmin }),
+  };
+}
+
 export function ChatbotWidget() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const send = useServerFn(sendChatMessage);
+  const { user, profile, modules = [], loading } = useAuth();
+  const roles = (profile?.role ?? "").split(",").map((r) => r.trim());
+  const superAdmin = roles.includes("super_admin");
+  const kind: "guest" | "client" | "staff" = !user
+    ? "guest"
+    : superAdmin || modules.length > 0 || roles.some((r) => r && r !== "client")
+      ? "staff"
+      : "client";
+  const name = profile?.name ?? null;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState("");
-  const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", content: CHAT_WELCOME.message, quickReplies: CHAT_WELCOME.quickReplies },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([welcome("guest", null, [], false)]);
   const listRef = useRef<HTMLDivElement>(null);
+
+  // Al entrar o salir de la cuenta (o cambiar de usuario) la conversación empieza de nuevo.
+  const who = loading ? null : `${user?.id ?? "guest"}|${kind}|${modules.join(",")}`;
+  useEffect(() => {
+    if (who === null) return;
+    setMessages([welcome(kind, name, modules, superAdmin)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [who]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, open]);
-
-  if (isAdminPage(pathname)) return null;
 
   async function ask(question: string) {
     const message = question.trim().slice(0, 1000);
@@ -97,7 +136,7 @@ export function ChatbotWidget() {
     setText("");
     setBusy(true);
     try {
-      const reply = await send({ data: { message, history } });
+      const reply = await send({ data: { message, history, page: pathname } });
       setMessages((m) => [
         ...m,
         {
@@ -105,6 +144,7 @@ export function ChatbotWidget() {
           content: reply.message,
           quickReplies: reply.quickReplies,
           actions: reply.actions,
+          notice: reply.notice,
         },
       ]);
     } catch {
@@ -168,6 +208,11 @@ export function ChatbotWidget() {
                     m.content
                   )}
                 </div>
+                {m.role === "assistant" && m.notice && (
+                  <p className="mt-1 max-w-[85%] rounded-md border border-warning-border bg-warning px-2 py-1 text-xs text-warning-foreground">
+                    Setup (only you see this): {m.notice}
+                  </p>
+                )}
                 {m.role === "assistant" && m.actions && m.actions.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {m.actions.map((a) => {
