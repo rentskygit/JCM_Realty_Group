@@ -23,6 +23,10 @@ describe("property image rules", () => {
   it("requires unique paths inside the correct property folder", () => {
     expect(imageChangesSchema.safeParse({ propertyId, deleteIds: [], uploads: [{ path: `${propertyId}/${imageId}.png`, type: "image/png", size: 100 }] }).success).toBe(true);
     expect(imageChangesSchema.safeParse({ propertyId, deleteIds: [], uploads: [{ path: `${imageId}/${imageId}.png`, type: "image/png", size: 100 }] }).success).toBe(false);
+    // Ruta actual con la compañía delante
+    expect(imageChangesSchema.safeParse({ propertyId, deleteIds: [], uploads: [{ path: `${imageId}/${propertyId}/${imageId}.png`, type: "image/png", size: 100 }] }).success).toBe(true);
+    expect(imageChangesSchema.safeParse({ propertyId, deleteIds: [], uploads: [{ path: `${imageId}/${imageId}/${imageId}.png`, type: "image/png", size: 100 }] }).success).toBe(false);
+    expect(imageChangesSchema.safeParse({ propertyId, deleteIds: [], uploads: [{ path: `x/${propertyId}/${imageId}.png`, type: "image/png", size: 100 }] }).success).toBe(false);
     expect(imageChangesSchema.safeParse({ propertyId, deleteIds: [], uploads: [{ path: `${propertyId}/../${imageId}.png`, type: "image/png", size: 100 }] }).success).toBe(false);
   });
   it("does not trust a claimed image MIME type without matching bytes", () => {

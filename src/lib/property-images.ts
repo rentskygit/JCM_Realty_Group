@@ -28,7 +28,10 @@ export const imageChangesSchema = z.object({
   uploads: z.array(z.object({ path: z.string().max(150), type: z.enum(IMAGE_TYPES), size: z.number().int().positive().max(MAX_IMAGE_BYTES) })).max(MAX_PROPERTY_IMAGES),
 }).superRefine((data, ctx) => {
   for (const image of data.uploads) {
-    const pattern = new RegExp(`^${data.propertyId}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.${imageExtension(image.type)}$`);
+    // "<compañía>/<propiedad>/<archivo>" (actual) o "<propiedad>/<archivo>" (fotos antiguas).
+    // Que la compañía sea la correcta lo verifica el servidor con propertyMediaPathAllowed.
+    const id = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    const pattern = new RegExp(`^(?:${id}/)?${data.propertyId}/${id}\\.${imageExtension(image.type)}$`);
     if (!pattern.test(image.path)) ctx.addIssue({ code: "custom", path: ["uploads"], message: "Invalid image path" });
   }
 });
