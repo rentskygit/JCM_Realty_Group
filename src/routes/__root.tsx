@@ -120,9 +120,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     scripts: [
       {
-        // Si el visitante eligió otro idioma, empieza a descargar el traductor de inmediato,
-        // en paralelo con la página (la traducción arranca cuando la página termina de cargar).
-        children: `(function(){try{if(!/(?:^|;\\s*)googtrans=\\/en\\/(?!en\\b)[^;]+/.test(document.cookie))return;window.googleTranslateElementInit=function(){window.__jcmGtLoaded=true};var s=document.createElement("script");s.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";s.async=true;s.setAttribute("data-jcm-gt","1");document.head.appendChild(s)}catch(e){}})();`,
+        // Guarda la URL de llegada antes de que Supabase la limpie (enlaces de "restablecer contraseña").
+        children: `window.__jcmAuthUrl={hash:location.hash,search:location.search};`,
+      },
+      {
+        // Idioma elegido: se guarda en la cookie "googtrans" y también en localStorage ("jcm.lang"),
+        // por si la cookie se pierde. Si hay un idioma distinto del inglés, el traductor empieza a
+        // descargarse de inmediato, en paralelo con la página.
+        children: `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)googtrans=\\/en\\/([^;]+)/),l=null;try{l=localStorage.getItem("jcm.lang")}catch(e){}if(!m&&l&&l!=="en"){var e=new Date(Date.now()+31536e6).toUTCString(),h=location.hostname;["","; domain="+h,"; domain=."+h].forEach(function(d){document.cookie="googtrans=/en/"+l+"; expires="+e+"; path=/"+d});m=[0,l]}if(!m||m[1]==="en")return;window.googleTranslateElementInit=function(){window.__jcmGtLoaded=true};var s=document.createElement("script");s.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";s.async=true;s.setAttribute("data-jcm-gt","1");document.head.appendChild(s)}catch(e){}})();`,
       },
     ],
   }),

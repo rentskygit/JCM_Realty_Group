@@ -191,7 +191,10 @@ function protectReactFromTranslator() {
 }
 
 // Vigila lo que React agrega después de traducir (paneles, botones, avisos, diálogos).
+let watching = false;
 function watchNewContent() {
+  if (watching) return;
+  watching = true;
   const observer = new MutationObserver((mutations) => {
     for (const m of mutations) {
       if (isGoogleNode(m.target)) continue;
@@ -275,18 +278,68 @@ async function startTranslator() {
   if (activeLanguage) watchNewContent();
 }
 
+// El idioma elegido se recuerda en este navegador (cookie + localStorage), también al cerrar sesión.
+const LANG_KEY = "jcm.lang";
+function savedLanguage() {
+  const fromCookie = currentLanguage(document.cookie);
+  if (fromCookie !== "en") return fromCookie;
+  try {
+    const stored = localStorage.getItem(LANG_KEY);
+    if (stored && LANGUAGES.some((l) => l.code === stored)) return stored;
+  } catch {
+    /* almacenamiento deshabilitado */
+  }
+  return "en";
+}
+function rememberLanguage(code: string) {
+  try {
+    localStorage.setItem(LANG_KEY, code);
+  } catch {
+    /* almacenamiento deshabilitado */
+  }
+}
+
+// Traduce sin recargar la página: arranca el traductor (si no estaba) y cambia su idioma.
+async function switchTo(code: string) {
+  await startTranslator();
+  if (activeLanguage === null) watchNewContent();
+  activeLanguage = code;
+  for (let i = 0; i < 100; i++) {
+    const combo = document.querySelector<HTMLSelectElement>("select.goog-te-combo");
+    if (combo && combo.options.length > 1) {
+      if (combo.value !== code) {
+        combo.value = code;
+        combo.dispatchEvent(new Event("change"));
+      }
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("Translator not ready");
+}
+
 export function LanguageSwitcher() {
   const [lang, setLang] = useState("en");
   useEffect(() => {
-    const code = currentLanguage(document.cookie);
+    const code = savedLanguage();
     setLang(code);
-    if (code !== "en") startTranslator().catch(() => undefined);
+    if (code === "en") return;
+    if (currentLanguage(document.cookie) !== code) writeCookie(`/en/${code}`);
+    switchTo(code).catch(() => undefined);
   }, []);
 
   function choose(code: string) {
     if (code === lang) return;
-    writeCookie(code === "en" ? null : `/en/${code}`);
-    location.reload();
+    rememberLanguage(code);
+    if (code === "en") {
+      // Volver al original requiere recargar (Google no deshace la traducción por completo).
+      writeCookie(null);
+      location.reload();
+      return;
+    }
+    writeCookie(`/en/${code}`);
+    setLang(code);
+    switchTo(code).catch(() => location.reload());
   }
 
   return (

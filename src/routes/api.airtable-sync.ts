@@ -23,6 +23,15 @@ export const Route = createFileRoute("/api/airtable-sync")({
         try {
           const { runAirtableSync } = await import("@/lib/airtable.server");
           const { runLeadsSync } = await import("@/lib/airtable-leads.server");
+          // ?only=leads → solo leads, importando más por vez (tarea temporal para ponerse al día)
+          if (new URL(request.url).searchParams.get("only") === "leads") {
+            const leads = await runLeadsSync({ maxNewUsers: 150, timeBudgetMs: 70_000 }).catch(
+              (e: unknown) => ({ error: String(e) }),
+            );
+            return new Response(JSON.stringify({ leads }), {
+              headers: { "Content-Type": "application/json" },
+            });
+          }
           const properties = await runAirtableSync("schedule").catch((e: unknown) => ({
             error: String(e),
           }));

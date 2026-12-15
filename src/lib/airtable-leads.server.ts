@@ -352,7 +352,12 @@ export type LeadsSyncResult = {
   errors: string[];
 };
 
-export async function runLeadsSync(): Promise<LeadsSyncResult> {
+export async function runLeadsSync(
+  opts: { maxNewUsers?: number; timeBudgetMs?: number } = {},
+): Promise<LeadsSyncResult> {
+  // Modo "ponerse al día": más cuentas por ejecución, sin pasar del tiempo disponible.
+  const maxNewUsers = Math.min(opts.maxNewUsers ?? MAX_NEW_USERS, 300);
+  const timeBudgetMs = opts.timeBudgetMs ?? 90_000;
   const result: LeadsSyncResult = {
     repairedLinks: 0,
     createdUsers: 0,
@@ -452,8 +457,11 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
     await saveLinks(linkUpdates.splice(0));
 
     // ---------- A) Leads nuevos (sin "Web Account") → cuentas ----------
-    const fresh = await listLeads(`{Web Account} = ''`, MAX_IMPORT_PAGES);
-    let budget = MAX_NEW_USERS;
+    const fresh = await listLeads(
+      `{Web Account} = ''`,
+      Math.max(MAX_IMPORT_PAGES, Math.ceil(maxNewUsers / 100) + 1),
+    );
+    let budget = maxNewUsers;
     for (const rec of fresh.records) {
       const c = canonFromLead(rec.fields);
       const stage = text(rec.fields[LEAD.stage]);
@@ -477,7 +485,7 @@ export async function runLeadsSync(): Promise<LeadsSyncResult> {
           });
           continue;
         }
-        if (budget <= 0) {
+        if (budget <= 0 || Date.now() - startedAt.getTime() > timeBudgetMs) {
           result.importPending = true;
           continue;
         }
