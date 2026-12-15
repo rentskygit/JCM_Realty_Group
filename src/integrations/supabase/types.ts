@@ -2045,6 +2045,7 @@ export type Database = {
         Returns: boolean
       }
       has_module: { Args: { _module: string; _uid: string }; Returns: boolean }
+      phone_login_emails: { Args: { p_phone: string }; Returns: string[] }
       has_role: { Args: { _role: string; _uid: string }; Returns: boolean }
       is_admin:
         | { Args: Record<PropertyKey, never>; Returns: boolean }

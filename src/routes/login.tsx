@@ -34,7 +34,9 @@ function Login() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<z.infer<typeof loginIdentifierSchema>>({ resolver: zodResolver(loginIdentifierSchema) });
+  } = useForm<z.infer<typeof loginIdentifierSchema>>({
+    resolver: zodResolver(loginIdentifierSchema),
+  });
   async function submit(v: z.infer<typeof loginIdentifierSchema>) {
     if (v.identifier.includes("@")) {
       const { error } = await supabase.auth.signInWithPassword({
@@ -47,17 +49,26 @@ function Login() {
       }
     } else {
       // Teléfono: el servidor busca la cuenta y devuelve la sesión.
-      const phone = parsePhoneNumberFromString(v.identifier, "US");
-      if (!phone?.isValid()) {
+      // Cualquier formato ("617 555-0201", "(617) 555-0201", "6175550201", "+1 …"):
+      // el servidor compara solo los dígitos.
+      const digits = v.identifier.replace(/\D/g, "");
+      if (digits.length < 7) {
         toast.error("Enter a valid phone number");
         return;
       }
+      const parsed = parsePhoneNumberFromString(v.identifier, "US");
+      const phone = parsed?.isValid() ? parsed.number : v.identifier.trim();
       try {
-        const session = await phoneSignIn({ data: { phone: phone.number, password: v.password } });
+        const session = await phoneSignIn({ data: { phone, password: v.password } });
         const { error } = await supabase.auth.setSession(session);
         if (error) throw error;
-      } catch {
-        toast.error("Invalid phone number or password");
+      } catch (e) {
+        const message = e instanceof Error ? e.message : "";
+        toast.error(
+          message && !/invalid/i.test(message) && message.length < 120
+            ? message
+            : "Invalid phone number or password",
+        );
         return;
       }
     }
@@ -73,7 +84,11 @@ function Login() {
           Sign in with the email (or phone number) you gave our team and the default password we
           assigned you. The first time, we'll ask you to confirm your email and update your
           information and password. If you haven't contacted us yet,{" "}
-          <Link to="/register" search={returnTo ? { returnTo } : {}} className="font-semibold text-foreground underline">
+          <Link
+            to="/register"
+            search={returnTo ? { returnTo } : {}}
+            className="font-semibold text-foreground underline"
+          >
             sign up
           </Link>
           .

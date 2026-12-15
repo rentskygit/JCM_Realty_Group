@@ -15,7 +15,7 @@ export const loginIdentifierSchema = z.object({
     .min(1, "Enter your email or phone number")
     .max(255)
     .refine(
-      (v) => (v.includes("@") ? z.email().safeParse(v).success : v.replace(/\D/g, "").length >= 10),
+      (v) => (v.includes("@") ? z.email().safeParse(v).success : v.replace(/\D/g, "").length >= 7),
       "Enter a valid email or phone number",
     ),
   password: z.string().min(1, "Password is required"),

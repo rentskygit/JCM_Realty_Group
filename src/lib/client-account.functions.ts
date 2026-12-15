@@ -115,7 +115,12 @@ export const phoneSignIn = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) =>
     z
       .object({
-        phone: z.string().regex(/^\+[1-9]\d{6,14}$/, "Enter a valid phone number"),
+        // Cualquier formato: el servidor compara solo los dígitos
+        phone: z
+          .string()
+          .trim()
+          .max(40)
+          .refine((v) => v.replace(/\D/g, "").length >= 7, "Enter a valid phone number"),
         password: z.string().min(1).max(128),
       })
       .parse(v),

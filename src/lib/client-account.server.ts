@@ -1,6 +1,5 @@
 // Cuentas de clientes creadas desde Airtable: código de verificación por email,
 // activación (datos + contraseña nueva) e inicio de sesión con teléfono.
-import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isPhoneEmail, normalizeEmail, pushLeadForUser } from "@/lib/airtable-leads.server";
 
@@ -177,44 +176,44 @@ export async function activate(
 // Inicia sesión con teléfono + contraseña (sin revelar el email de la cuenta).
 export async function signInWithPhone(phone: string, password: string) {
   const invalid = () => fail("Invalid phone number or password", 401);
-  // Cuentas que entran con teléfono: las creadas desde Airtable (login_phone) y cualquier
-  // cuenta que tenga ese teléfono en su perfil (registradas en la web).
-  const [accounts, profiles] = await Promise.all([
-    supabaseAdmin.from("client_accounts").select("user_id").eq("login_phone", phone).limit(5),
-    supabaseAdmin.from("profiles").select("id,email").eq("phone", phone).limit(5),
-  ]);
-  const emails = new Map<string, string>();
-  for (const p of profiles.data ?? []) if (p.email) emails.set(p.id, p.email);
-  const missing = (accounts.data ?? []).map((a) => a.user_id).filter((id) => !emails.has(id));
-  if (missing.length) {
-    const extra = await supabaseAdmin.from("profiles").select("id,email").in("id", missing);
-    for (const p of extra.data ?? []) if (p.email) emails.set(p.id, p.email);
-  }
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 7) invalid();
+  // Cuentas con ese teléfono (perfil o cuenta creada desde Airtable), comparando solo los dígitos:
+  // sirve cualquier formato, con o sin indicativo del país.
+  const emails = new Set<string>();
+  const found = await supabaseAdmin.rpc("phone_login_emails", { p_phone: phone });
+  if (!found.error)
+    for (const email of found.data ?? [])
+      if (email) emails.add(email);
+      else {
+        // Si aún no se ejecutó el SQL del paso 35: búsqueda exacta en formato internacional
+        const e164 = digits.length === 10 ? `+1${digits}` : `+${digits}`;
+        const [accounts, profiles] = await Promise.all([
+          supabaseAdmin.from("client_accounts").select("user_id").eq("login_phone", e164).limit(5),
+          supabaseAdmin.from("profiles").select("id,email").eq("phone", e164).limit(5),
+        ]);
+        for (const p of profiles.data ?? []) if (p.email) emails.add(p.email);
+        const ids = (accounts.data ?? []).map((a) => a.user_id);
+        if (ids.length) {
+          const extra = await supabaseAdmin.from("profiles").select("email").in("id", ids);
+          for (const p of extra.data ?? []) if (p.email) emails.add(p.email);
+        }
+      }
   if (!emails.size) invalid();
   const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
   if (!url || !key) fail("Sign in is not available right now.", 500);
-  const isNewKey = key.startsWith("sb_publishable_");
-  const client = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input, init) => {
-        const headers = new Headers(init?.headers);
-        if (isNewKey && headers.get("Authorization") === `Bearer ${key}`)
-          headers.delete("Authorization");
-        headers.set("apikey", key);
-        return fetch(input, { ...init, headers });
-      },
-    },
-  });
   // Si varias cuentas comparten el teléfono, entra la que tenga esa contraseña.
-  for (const email of [...emails.values()].slice(0, 5)) {
-    const result = await client.auth.signInWithPassword({ email, password });
-    if (!result.error && result.data.session)
-      return {
-        access_token: result.data.session.access_token,
-        refresh_token: result.data.session.refresh_token,
-      };
+  for (const email of [...emails].slice(0, 5)) {
+    const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!response.ok) continue;
+    const body = (await response.json()) as { access_token?: string; refresh_token?: string };
+    if (body.access_token && body.refresh_token)
+      return { access_token: body.access_token, refresh_token: body.refresh_token };
   }
   return invalid();
 }
