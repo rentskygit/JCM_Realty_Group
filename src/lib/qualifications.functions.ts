@@ -116,47 +116,24 @@ export const listQualifications = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => qualificationFilters.parse(v))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { scopeClientIds } = await import("@/lib/company-scope.server");
-    let query = supabaseAdmin
-      .from("qualifications")
-      .select(projection, { count: "exact" })
-      .order("updated_at", { ascending: false })
-      .order("id");
-    // A company only sees the qualifications of its own clients and its own walk-ins.
-    const linked = await scopeClientIds(context.scope);
-    if (linked && context.scope.companyId) {
-      const walkIns = `and(user_id.is.null,company_id.eq.${context.scope.companyId})`;
-      query = query.or(linked.length ? `user_id.in.(${linked.join(",")}),${walkIns}` : walkIns);
-    }
     const search = data.search
       .replace(/[^\p{L}\p{N}@+\s_.-]/gu, " ")
       .replace(/[_%]/g, " ")
       .trim();
-    const conditions: string[] = [];
-    if (search) {
-      const ids: string[] = [];
-      for (let offset = 0; ; offset += 1000) {
-        const users = await supabaseAdmin
-          .from("profiles")
-          .select("id")
-          .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
-          .order("id")
-          .range(offset, offset + 999);
-        if (users.error) throw new Error("Couldn't search applicants.");
-        ids.push(...(users.data ?? []).map((u) => u.id));
-        if ((users.data ?? []).length < 1000) break;
-      }
-      conditions.push(
-        `or(${["name", "last_name", "email", "phone"]
-          .map((k) => `data->>${k}.ilike.%${search}%`)
-          .concat(ids.length ? [`user_id.in.(${ids.join(",")})`] : [])
-          .join(",")})`,
-      );
-    }
+    // La base de datos filtra por compañía (sus clientes y sus walk-ins) y por la búsqueda.
+    // Antes se mandaba la lista de clientes en la URL y con miles de clientes fallaba.
+    let query = supabaseAdmin
+      .rpc(
+        "scoped_qualifications",
+        { p_company: context.scope.companyId ?? null, p_search: search },
+        { count: "exact" },
+      )
+      .select(projection)
+      .order("updated_at", { ascending: false })
+      .order("id");
     if (data.type === "voucher") query = query.eq("data->>has_voucher", "true");
     if (data.type === "standard")
-      conditions.push("or(data->>has_voucher.neq.true,data->>has_voucher.is.null)");
-    if (conditions.length) query = query.or(`and(${conditions.join(",")})`);
+      query = query.or("data->>has_voucher.neq.true,data->>has_voucher.is.null");
     if (data.type === "walkin") query = query.is("user_id", null);
     if (data.dateFrom) query = query.gte("updated_at", `${data.dateFrom}T00:00:00Z`);
     if (data.dateTo) query = query.lte("updated_at", `${data.dateTo}T23:59:59.999Z`);

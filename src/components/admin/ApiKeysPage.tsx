@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -377,12 +378,12 @@ export function ApiKeysPage() {
             </fieldset>
             <div className="space-y-2">
               <Label htmlFor="key-expires">Expires on (optional)</Label>
-              <Input
+              <DateInput
+                clearable
                 id="key-expires"
-                type="date"
                 min={tomorrow()}
                 value={expiresOn}
-                onChange={(e) => setExpiresOn(e.target.value)}
+                onChange={(value) => setExpiresOn(value)}
               />
               <p className="text-xs text-muted-foreground">
                 Leave it empty for a key that doesn't expire.

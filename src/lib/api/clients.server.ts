@@ -257,19 +257,17 @@ function qualOut(q: QualRow) {
     answers: data,
   };
 }
-async function scopedQuery(ctx: ApiContext) {
-  const { scopeClientIds } = await import("@/lib/company-scope.server");
-  const linked = (await scopeClientIds(ctx.scope)) ?? [];
-  const walkIns = `and(user_id.is.null,company_id.eq.${ctx.companyId})`;
-  return linked.length ? `user_id.in.(${linked.join(",")}),${walkIns}` : walkIns;
-}
 
 export async function listQualifications(ctx: ApiContext) {
   const { page, limit, from, to } = pageParams(ctx.query);
+  // Filtro por compañía y búsqueda en la base de datos (sirve con miles de clientes)
   let q = supabaseAdmin
-    .from("qualifications")
-    .select(qualProjection, { count: "exact" })
-    .or(await scopedQuery(ctx))
+    .rpc(
+      "scoped_qualifications",
+      { p_company: ctx.companyId, p_search: searchText(ctx.query.get("search")) },
+      { count: "exact" },
+    )
+    .select(qualProjection)
     .order("updated_at", { ascending: false })
     .order("id");
   const type = ctx.query.get("type");
@@ -279,11 +277,6 @@ export async function listQualifications(ctx: ApiContext) {
   else if (type) throw badRequest("type must be voucher, standard or walkin.");
   const clientId = ctx.query.get("clientId");
   if (clientId) q = q.eq("user_id", uuid.parse(clientId));
-  const search = searchText(ctx.query.get("search"));
-  if (search)
-    q = q.or(
-      ["name", "last_name", "email", "phone"].map((k) => `data->>${k}.ilike.%${search}%`).join(","),
-    );
   const since = ctx.query.get("updatedSince");
   if (since) {
     if (Number.isNaN(Date.parse(since)))
@@ -399,24 +392,17 @@ function appOut(a: AppRow) {
 }
 export async function listApplications(ctx: ApiContext) {
   const { page, limit, from, to } = pageParams(ctx.query);
-  const { scopeClientIds } = await import("@/lib/company-scope.server");
-  const linked = (await scopeClientIds(ctx.scope)) ?? [];
-  if (!linked.length) return paged([], 0, page, limit);
   let q = supabaseAdmin
-    .from("applications")
-    .select(appProjection, { count: "exact" })
-    .in("user_id", linked)
+    .rpc(
+      "scoped_applications",
+      { p_company: ctx.companyId, p_search: searchText(ctx.query.get("search")) },
+      { count: "exact" },
+    )
+    .select(appProjection)
     .order("updated_at", { ascending: false })
     .order("id");
   const clientId = ctx.query.get("clientId");
   if (clientId) q = q.eq("user_id", uuid.parse(clientId));
-  const search = searchText(ctx.query.get("search"));
-  if (search)
-    q = q.or(
-      ["legal_first_name", "last_name", "email", "phone"]
-        .map((k) => `data->>${k}.ilike.%${search}%`)
-        .join(","),
-    );
   const r = await q.range(from, to);
   if (r.error) throw dbError(r.error);
   return paged((r.data as unknown as AppRow[]).map(appOut), r.count ?? 0, page, limit);

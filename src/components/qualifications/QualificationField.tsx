@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import PhoneInput from "react-phone-number-input";
-import { format, parseISO } from "date-fns";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +15,6 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { filteredOptions, type FieldDef, type QualData } from "@/lib/forms/qualification-schema";
 import { localToday } from "@/lib/qualification-validation";
 function MoneyInput({
@@ -77,36 +76,17 @@ function DateField({
   onChange: (v: unknown) => void;
   invalid: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const date = typeof value === "string" && value ? parseISO(value) : undefined;
-  const valid = date && !Number.isNaN(date.getTime()) ? date : undefined;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          aria-invalid={invalid}
-          aria-describedby={`${id}-hint`}
-          className="h-12 w-full justify-between font-normal"
-        >
-          <span>{valid ? format(valid, "MM/dd/yyyy") : "MM/DD/YYYY"}</span>
-          <CalendarDays className="size-4 text-muted-foreground" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-0">
-        <Calendar
-          mode="single"
-          {...(valid ? { selected: valid, defaultMonth: valid } : {})}
-          disabled={minToday ? { before: parseISO(localToday()) } : undefined}
-          onSelect={(d) => {
-            onChange(d ? localToday(d) : "");
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <DateInput
+      id={id}
+      className="h-12"
+      value={typeof value === "string" ? value : ""}
+      min={minToday ? localToday() : undefined}
+      placeholder="MM/DD/YYYY"
+      invalid={invalid}
+      aria-describedby={`${id}-hint`}
+      onChange={(v) => onChange(v)}
+    />
   );
 }
 export function QualificationField({

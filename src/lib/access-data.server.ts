@@ -37,7 +37,12 @@ async function members(scope: CompanyScope) {
 export async function accessCatalog(scope: CompanyScope) {
   const [roles, platformRoles, modules, roleModules, assignments, names] = await Promise.all([
     allRows((s, e) => {
-      let query = supabaseAdmin.from("company_roles").select("*").order("company_id").order("slug").range(s, e);
+      let query = supabaseAdmin
+        .from("company_roles")
+        .select("*")
+        .order("company_id")
+        .order("slug")
+        .range(s, e);
       if (scope.companyId) query = query.eq("company_id", scope.companyId);
       return query;
     }),
@@ -72,17 +77,31 @@ export async function accessCatalog(scope: CompanyScope) {
     members(scope),
     companyNames(),
   ]);
+  // Nombres de quienes tienen cada rol (para avisar a quién afecta borrarlo)
+  const memberIds = [...new Set(assignments.map((row) => row.user_id))];
+  const memberNames = new Map<string, string>();
+  for (let i = 0; i < memberIds.length; i += 200) {
+    const r = await supabaseAdmin
+      .from("profiles")
+      .select("id,name,email")
+      .in("id", memberIds.slice(i, i + 200));
+    for (const p of r.data ?? []) memberNames.set(p.id, p.name || p.email || "Unnamed user");
+  }
   return {
     allCompanies: scope.platform && !scope.companyId,
     roles: [
-      ...roles.map((role) => ({
-        ...role,
-        platform: false,
-        company_name: names.get(role.company_id) ?? null,
-        users_count: assignments.filter(
+      ...roles.map((role) => {
+        const holders = assignments.filter(
           (row) => row.company_id === role.company_id && row.role === role.slug,
-        ).length,
-      })),
+        );
+        return {
+          ...role,
+          platform: false,
+          company_name: names.get(role.company_id) ?? null,
+          users_count: holders.length,
+          user_names: holders.map((row) => memberNames.get(row.user_id) ?? "Unnamed user"),
+        };
+      }),
       // Client and Super Admin are platform roles: listed for reference, never editable here.
       ...platformRoles.map((role) => ({
         ...role,
@@ -90,6 +109,7 @@ export async function accessCatalog(scope: CompanyScope) {
         company_id: null as string | null,
         company_name: null as string | null,
         users_count: 0,
+        user_names: [] as string[],
       })),
     ],
     modules,
@@ -108,7 +128,12 @@ export async function accessUsers(scope: CompanyScope) {
     members(scope),
     scopeClientIds(scope),
     allRows((s, e) =>
-      supabaseAdmin.from("user_roles").select("user_id").eq("role", "super_admin").order("id").range(s, e),
+      supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "super_admin")
+        .order("id")
+        .range(s, e),
     ),
     companyNames(),
   ]);

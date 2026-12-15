@@ -1,6 +1,7 @@
 // Cuentas de clientes creadas desde Airtable: código de verificación por email,
 // activación (datos + contraseña nueva) e inicio de sesión con teléfono.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { emailLayout } from "@/lib/email-template";
 import { isPhoneEmail, normalizeEmail, pushLeadForUser } from "@/lib/airtable-leads.server";
 
 const CODE_MINUTES = 15;
@@ -95,13 +96,14 @@ export async function sendCode(account: AccountRow, email: string) {
   await sendEmail(
     email,
     `${code} is your JCM Realty Group verification code`,
-    `<div style="font-family:Arial,sans-serif;font-size:16px;color:#1f2937">
-      <p>Hi,</p>
-      <p>Use this code to confirm your email and finish setting up your JCM Realty Group account:</p>
-      <p style="font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p>
-      <p>The code expires in ${CODE_MINUTES} minutes. If you didn't request it, you can ignore this email.</p>
-      <p>JCM Realty Group</p>
-    </div>`,
+    emailLayout({
+      preheader: `Your verification code is ${code}`,
+      title: "Confirm your email",
+      intro:
+        "Use this code to confirm your email and finish setting up your JCM Realty Group account.",
+      code,
+      note: `The code expires in ${CODE_MINUTES} minutes. If you didn't request it, you can ignore this email.`,
+    }),
   );
 }
 

@@ -1,11 +1,11 @@
 import { useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SelectItem } from "@/components/ui/select";
 import { clientShowingsQuery, showingPropertiesQuery } from "@/lib/showings-query";
@@ -173,12 +173,12 @@ export function ClientShowingsPage({
           {(["dateFrom", "dateTo"] as const).map((key, i) => (
             <div key={key} className="space-y-2">
               <Label htmlFor={key}>{i === 0 ? "From" : "To"}</Label>
-              <Input
+              <DateInput
+                clearable
                 className="h-11"
                 id={key}
-                type="date"
                 value={draft[key]}
-                onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                onChange={(value) => setDraft({ ...draft, [key]: value })}
               />
             </div>
           ))}

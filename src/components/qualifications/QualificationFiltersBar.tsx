@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import {
   AlignLeft,
   BedDouble,
@@ -249,22 +250,22 @@ export function QualificationFiltersBar({
     if (id === "updated")
       return (
         <div className="flex items-center gap-2">
-          <Input
+          <DateInput
+            clearable
             id="f-updated"
-            type="date"
             className="h-10 min-w-0"
             aria-label="From"
             value={draft.dateFrom}
-            onChange={(e) => set({ dateFrom: e.target.value })}
+            onChange={(value) => set({ dateFrom: value })}
           />
           <span className="text-muted-foreground">–</span>
-          <Input
-            type="date"
+          <DateInput
+            clearable
             className="h-10 min-w-0"
             aria-label="To"
             value={draft.dateTo}
             min={draft.dateFrom || undefined}
-            onChange={(e) => set({ dateTo: e.target.value })}
+            onChange={(value) => set({ dateTo: value })}
           />
         </div>
       );

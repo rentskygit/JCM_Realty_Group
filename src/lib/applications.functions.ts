@@ -58,7 +58,10 @@ export const saveMyApplication = createServerFn({ method: "POST" })
     z.object({ data: applicationDataInput }).parse(v),
   )
   .handler(async ({ data, context }) => {
-    const payload = validatedApplication(data.data, applicationServerToday()) as Exclude<Json, null>;
+    const payload = validatedApplication(data.data, applicationServerToday()) as Exclude<
+      Json,
+      null
+    >;
     const existing = await context.supabase
       .from("applications")
       .select("id")
@@ -100,42 +103,21 @@ export const listApplications = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => applicationFilters.parse(v))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { scopeClientIds } = await import("@/lib/company-scope.server");
-    let query = supabaseAdmin
-      .from("applications")
-      .select(projection, { count: "exact" })
-      .order("updated_at", { ascending: false })
-      .order("id");
-    // A company only sees the applications of its own clients.
-    const linked = await scopeClientIds(context.scope);
-    if (linked) {
-      if (!linked.length) return { rows: [], total: 0, allCompanies: false, companyNames: {} };
-      query = query.in("user_id", linked);
-    }
     const search = data.search
       .replace(/[^\p{L}\p{N}@+\s_.-]/gu, " ")
       .replace(/[_%]/g, " ")
       .trim();
-    if (search) {
-      const ids: string[] = [];
-      for (let offset = 0; ; offset += 1000) {
-        const users = await supabaseAdmin
-          .from("profiles")
-          .select("id")
-          .or(`name.ilike.%${search}%,email.ilike.%${search}%`)
-          .order("id")
-          .range(offset, offset + 999);
-        if (users.error) throw new Error("Couldn't search applicants.");
-        ids.push(...(users.data ?? []).map((u) => u.id));
-        if ((users.data ?? []).length < 1000) break;
-      }
-      query = query.or(
-        ["legal_first_name", "last_name", "email", "phone"]
-          .map((k) => `data->>${k}.ilike.%${search}%`)
-          .concat(ids.length ? [`user_id.in.(${ids.join(",")})`] : [])
-          .join(","),
-      );
-    }
+    // La base de datos filtra por compañía y por la búsqueda (antes la lista de clientes iba
+    // en la URL y con miles de clientes el listado fallaba).
+    let query = supabaseAdmin
+      .rpc(
+        "scoped_applications",
+        { p_company: context.scope.companyId ?? null, p_search: search },
+        { count: "exact" },
+      )
+      .select(projection)
+      .order("updated_at", { ascending: false })
+      .order("id");
     if (data.type !== "all") query = query.eq("data->>applicant_type", data.type);
     if (data.dateFrom) query = query.gte("updated_at", `${data.dateFrom}T00:00:00Z`);
     if (data.dateTo) query = query.lte("updated_at", `${data.dateTo}T23:59:59.999Z`);
@@ -164,7 +146,11 @@ export const getApplication = createServerFn({ method: "POST" })
       .select(projection)
       .eq("id", data.id)
       .single();
-    if (result.error || !result.data.user_id || !(await clientInScope(context.scope, result.data.user_id)))
+    if (
+      result.error ||
+      !result.data.user_id ||
+      !(await clientInScope(context.scope, result.data.user_id))
+    )
       throw new Error("Application not found.");
     return result.data;
   });
@@ -210,7 +196,11 @@ export const checkUserApplication = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { assertClientInScope } = await import("@/lib/company-scope.server");
-    await assertClientInScope(context.scope, data.userId, "The selected user is not one of your clients.");
+    await assertClientInScope(
+      context.scope,
+      data.userId,
+      "The selected user is not one of your clients.",
+    );
     const result = await supabaseAdmin
       .from("applications")
       .select("id")
@@ -226,7 +216,10 @@ export const createApplication = createServerFn({ method: "POST" })
     z.object({ userId: z.uuid(), data: applicationDataInput }).parse(v),
   )
   .handler(async ({ data, context }) => {
-    const payload = validatedApplication(data.data, applicationServerToday()) as Exclude<Json, null>;
+    const payload = validatedApplication(data.data, applicationServerToday()) as Exclude<
+      Json,
+      null
+    >;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.rpc("save_staff_application", {
       p_actor: context.userId,
@@ -237,7 +230,14 @@ export const createApplication = createServerFn({ method: "POST" })
     });
     if (result.error) throw new Error(result.error.message);
     const { auditPlatform } = await import("@/lib/company-scope.server");
-    await auditPlatform(context.scope, context.userId, context.scope.companyId, "application.save", "application", result.data);
+    await auditPlatform(
+      context.scope,
+      context.userId,
+      context.scope.companyId,
+      "application.save",
+      "application",
+      result.data,
+    );
     return result.data;
   });
 
@@ -245,7 +245,10 @@ export const updateApplication = createServerFn({ method: "POST" })
   .middleware([staff])
   .inputValidator((v: unknown) => z.object({ id: z.uuid(), data: applicationDataInput }).parse(v))
   .handler(async ({ data, context }) => {
-    const payload = validatedApplication(data.data, applicationServerToday()) as Exclude<Json, null>;
+    const payload = validatedApplication(data.data, applicationServerToday()) as Exclude<
+      Json,
+      null
+    >;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.rpc("save_staff_application", {
       p_actor: context.userId,
@@ -256,6 +259,13 @@ export const updateApplication = createServerFn({ method: "POST" })
     });
     if (result.error) throw new Error(result.error.message);
     const { auditPlatform } = await import("@/lib/company-scope.server");
-    await auditPlatform(context.scope, context.userId, context.scope.companyId, "application.save", "application", result.data);
+    await auditPlatform(
+      context.scope,
+      context.userId,
+      context.scope.companyId,
+      "application.save",
+      "application",
+      result.data,
+    );
     return result.data;
   });

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -111,12 +112,12 @@ export function AllApplications({ filters }: { filters: ApplicationFilters }) {
         {(["dateFrom", "dateTo"] as const).map((key) => (
           <div key={key}>
             <Label htmlFor={`app-${key}`}>{key === "dateFrom" ? "From" : "To"}</Label>
-            <Input
+            <DateInput
+              clearable
               id={`app-${key}`}
-              type="date"
               value={filters[key]}
-              className="mt-2"
-              onChange={(e) => filter({ [key]: e.target.value })}
+              className="mt-2 h-10"
+              onChange={(value) => filter({ [key]: value })}
             />
           </div>
         ))}
@@ -190,7 +191,10 @@ export function AllApplications({ filters }: { filters: ApplicationFilters }) {
             })}
             {!data.rows.length && (
               <tr>
-                <td colSpan={data.allCompanies ? 7 : 6} className="p-12 text-center text-muted-foreground">
+                <td
+                  colSpan={data.allCompanies ? 7 : 6}
+                  className="p-12 text-center text-muted-foreground"
+                >
                   No applications found.
                 </td>
               </tr>

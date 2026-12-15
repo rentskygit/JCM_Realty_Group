@@ -82,7 +82,11 @@ export function RolesPage() {
         <h1 className="text-3xl">Roles & Permissions</h1>
         <Button
           disabled={data.allCompanies}
-          title={data.allCompanies ? "Select a company in the top selector to manage its roles" : undefined}
+          title={
+            data.allCompanies
+              ? "Select a company in the top selector to manage its roles"
+              : undefined
+          }
           onClick={() => {
             setError("");
             setForm({
@@ -291,10 +295,29 @@ export function RolesPage() {
       >
         <AlertDialogContent>
           <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {deleting?.users_count ?? 0} users have this role. It will be removed from them, their
-            module exceptions will be cleared, and users left without roles will receive Client.
-            This cannot be undone.
+          <AlertDialogDescription asChild>
+            <div className="space-y-3 text-sm text-muted-foreground">
+              {deleting && deleting.users_count > 0 ? (
+                <>
+                  <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-destructive">
+                    <strong>
+                      {deleting.users_count}{" "}
+                      {deleting.users_count === 1 ? "user has" : "users have"} this role.
+                    </strong>{" "}
+                    They will lose access to the admin panel and become <strong>clients</strong> of
+                    this company. You can give them another role later in Users.
+                  </p>
+                  <ul className="max-h-32 list-disc overflow-auto pl-5">
+                    {(deleting.user_names ?? []).map((name, i) => (
+                      <li key={`${name}-${i}`}>{name}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p>No users have this role.</p>
+              )}
+              <p>Their individual module changes will be cleared. This cannot be undone.</p>
+            </div>
           </AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>

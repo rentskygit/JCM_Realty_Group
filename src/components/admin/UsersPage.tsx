@@ -79,7 +79,9 @@ export function UsersPage() {
     if (roles.includes("super_admin")) return activeKeys;
     const sameCompany = (id: string | null) => !data.allCompanies || id === companyId;
     const activeRoles = roles.filter((slug) =>
-      data.roles.some((role) => role.slug === slug && role.is_active && sameCompany(role.company_id)),
+      data.roles.some(
+        (role) => role.slug === slug && role.is_active && sameCompany(role.company_id),
+      ),
     );
     return [
       ...new Set([
@@ -200,11 +202,14 @@ export function UsersPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All roles</SelectItem>
-                {data.roles.map((r) => (
-                  <SelectItem key={r.slug} value={r.slug}>
-                    {r.name}
-                  </SelectItem>
-                ))}
+                {/* Con "All companies" cada compañía trae sus roles: se muestra cada rol una sola vez */}
+                {data.roles
+                  .filter((r, i, all) => all.findIndex((x) => x.slug === r.slug) === i)
+                  .map((r) => (
+                    <SelectItem key={r.slug} value={r.slug}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div>
@@ -302,7 +307,8 @@ export function UsersPage() {
                         className={`rounded-md px-2 py-1 text-xs ${role === "super_admin" ? "bg-copper/15 text-copper" : "bg-muted"}`}
                       >
                         {data.roles.find(
-                          (r) => r.slug === role && (r.platform || r.company_id === user.company_id),
+                          (r) =>
+                            r.slug === role && (r.platform || r.company_id === user.company_id),
                         )?.name ?? role}
                       </span>
                     ))}
@@ -318,7 +324,9 @@ export function UsersPage() {
                       onClick={() => {
                         // In "All companies", staff are edited inside their own company.
                         if (data.allCompanies && user.company_id) {
-                          toast.info(`Now viewing ${user.company_name ?? "the company"}. Open the user again to edit.`);
+                          toast.info(
+                            `Now viewing ${user.company_name ?? "the company"}. Open the user again to edit.`,
+                          );
                           void switchCompany(user.company_id);
                           return;
                         }
@@ -349,7 +357,10 @@ export function UsersPage() {
             ))}
             {!filtered.length && (
               <TableRow>
-                <TableCell colSpan={data.allCompanies ? 6 : 5} className="py-12 text-center text-muted-foreground">
+                <TableCell
+                  colSpan={data.allCompanies ? 6 : 5}
+                  className="py-12 text-center text-muted-foreground"
+                >
                   No users found.
                 </TableCell>
               </TableRow>

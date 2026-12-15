@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -12,8 +12,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AUDIT_ACTIONS, AUDIT_PAGE_SIZE, auditActionLabel, auditFilters, type AuditFilters } from "@/lib/audit";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_PAGE_SIZE,
+  auditActionLabel,
+  auditFilters,
+  type AuditFilters,
+} from "@/lib/audit";
 import { auditLogQuery } from "@/lib/audit-query";
 
 const when = new Intl.DateTimeFormat("en-US", {
@@ -51,7 +64,10 @@ export function AuditLogPage({ filters }: { filters: AuditFilters }) {
       >
         <div className="min-w-0 space-y-2">
           <Label htmlFor="audit-company">Company</Label>
-          <Select value={draft.company} onValueChange={(company) => setDraft({ ...draft, company })}>
+          <Select
+            value={draft.company}
+            onValueChange={(company) => setDraft({ ...draft, company })}
+          >
             <SelectTrigger id="audit-company" className="h-11">
               <SelectValue />
             </SelectTrigger>
@@ -85,7 +101,9 @@ export function AuditLogPage({ filters }: { filters: AuditFilters }) {
           <Label htmlFor="audit-action">Action</Label>
           <Select
             value={draft.action || "all"}
-            onValueChange={(action) => setDraft({ ...draft, action: action === "all" ? "" : action })}
+            onValueChange={(action) =>
+              setDraft({ ...draft, action: action === "all" ? "" : action })
+            }
           >
             <SelectTrigger id="audit-action" className="h-11">
               <SelectValue />
@@ -102,27 +120,27 @@ export function AuditLogPage({ filters }: { filters: AuditFilters }) {
         </div>
         <div className="min-w-0 space-y-2">
           <Label htmlFor="audit-from">From</Label>
-          <Input
+          <DateInput
+            clearable
             id="audit-from"
-            type="date"
             className="h-11"
             value={draft.from ?? ""}
-            onChange={(e) => {
+            onChange={(value) => {
               const { from: _from, ...rest } = draft;
-              setDraft(e.target.value ? { ...rest, from: e.target.value } : rest);
+              setDraft(value ? { ...rest, from: value } : rest);
             }}
           />
         </div>
         <div className="min-w-0 space-y-2">
           <Label htmlFor="audit-to">To</Label>
-          <Input
+          <DateInput
+            clearable
             id="audit-to"
-            type="date"
             className="h-11"
             value={draft.to ?? ""}
-            onChange={(e) => {
+            onChange={(value) => {
               const { to: _to, ...rest } = draft;
-              setDraft(e.target.value ? { ...rest, to: e.target.value } : rest);
+              setDraft(value ? { ...rest, to: value } : rest);
             }}
           />
         </div>
@@ -155,7 +173,9 @@ export function AuditLogPage({ filters }: { filters: AuditFilters }) {
           <TableBody>
             {data.rows.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className="whitespace-nowrap">{when.format(new Date(row.created_at))}</TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {when.format(new Date(row.created_at))}
+                </TableCell>
                 <TableCell>{row.company}</TableCell>
                 <TableCell>{row.actor}</TableCell>
                 <TableCell className="font-medium">{auditActionLabel(row.action)}</TableCell>
@@ -179,13 +199,23 @@ export function AuditLogPage({ filters }: { filters: AuditFilters }) {
           {data.total} {data.total === 1 ? "action" : "actions"}
         </span>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" disabled={filters.page <= 1} onClick={() => go({ page: filters.page - 1 })}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={filters.page <= 1}
+            onClick={() => go({ page: filters.page - 1 })}
+          >
             Previous
           </Button>
           <span>
             Page {Math.min(filters.page, pages)} of {pages}
           </span>
-          <Button variant="outline" size="sm" disabled={filters.page >= pages} onClick={() => go({ page: filters.page + 1 })}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={filters.page >= pages}
+            onClick={() => go({ page: filters.page + 1 })}
+          >
             Next
           </Button>
         </div>

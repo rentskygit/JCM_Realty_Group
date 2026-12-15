@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import {
   CalendarCheck,
   CalendarDays,
@@ -184,22 +185,22 @@ export function ClientFiltersBar({
       case "registered":
         return (
           <div className="flex items-center gap-2">
-            <Input
+            <DateInput
+              clearable
               id="f-registered"
-              type="date"
               className="h-10 min-w-0"
               aria-label="From"
               value={draft.from}
-              onChange={(e) => set({ from: e.target.value })}
+              onChange={(value) => set({ from: value })}
             />
             <span className="text-muted-foreground">–</span>
-            <Input
-              type="date"
+            <DateInput
+              clearable
               className="h-10 min-w-0"
               aria-label="To"
               value={draft.to}
               min={draft.from || undefined}
-              onChange={(e) => set({ to: e.target.value })}
+              onChange={(value) => set({ to: value })}
             />
           </div>
         );

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -18,7 +19,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
@@ -388,23 +388,21 @@ export function DashboardFilterPage({ initial }: { initial: ReportSearch }) {
             <div className="flex flex-wrap items-end gap-4">
               <div className="space-y-2">
                 <Label htmlFor="report-from">From</Label>
-                <Input
+                <DateInput
                   id="report-from"
-                  type="date"
                   className="h-11 w-44"
                   value={from}
                   max={todayISO()}
-                  onChange={(e) => setFrom(e.target.value)}
+                  onChange={(value) => setFrom(value)}
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="report-to">To</Label>
-                <Input
+                <DateInput
                   id="report-to"
-                  type="date"
                   className="h-11 w-44"
                   value={to}
-                  onChange={(e) => setTo(e.target.value)}
+                  onChange={(value) => setTo(value)}
                 />
               </div>
               <div className="flex flex-wrap gap-2">

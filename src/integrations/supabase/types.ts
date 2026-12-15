@@ -2046,6 +2046,16 @@ export type Database = {
       }
       has_module: { Args: { _module: string; _uid: string }; Returns: boolean }
       phone_login_emails: { Args: { p_phone: string }; Returns: string[] }
+      scoped_applications: {
+        Args: { p_company: string | null; p_search?: string | null }
+        Returns: Database["public"]["Tables"]["applications"]["Row"][]
+        SetofOptions: { from: "*"; to: "applications"; isOneToOne: false; isSetofReturn: true }
+      }
+      scoped_qualifications: {
+        Args: { p_company: string | null; p_search?: string | null }
+        Returns: Database["public"]["Tables"]["qualifications"]["Row"][]
+        SetofOptions: { from: "*"; to: "qualifications"; isOneToOne: false; isSetofReturn: true }
+      }
       has_role: { Args: { _role: string; _uid: string }; Returns: boolean }
       is_admin:
         | { Args: Record<PropertyKey, never>; Returns: boolean }

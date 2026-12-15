@@ -1,4 +1,5 @@
 import { useState, useId, type ReactNode } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -76,41 +77,20 @@ export function DateTimeFields({
   disabled?: boolean;
   currentDate?: string;
 }) {
-  const [open, setOpen] = useState(false);
   const today = showingToday();
   return (
     <div className="space-y-5">
       <div className="space-y-2">
         <Label htmlFor="showing-date">Date</Label>
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              id="showing-date"
-              type="button"
-              variant="outline"
-              className="h-11 w-full justify-start font-normal"
-              disabled={disabled}
-            >
-              <CalendarDays />
-              {date ? formatShowing(date, "").replace(" · ", "") : "Select date"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="single"
-              defaultMonth={date ? new Date(`${date}T12:00:00`) : new Date(`${today}T12:00:00`)}
-              selected={date ? new Date(`${date}T12:00:00`) : undefined}
-              disabled={(day) => {
-                const d = format(day, "yyyy-MM-dd");
-                return d < today || (fullDates.includes(d) && d !== currentDate);
-              }}
-              onSelect={(day) => {
-                onDate(day ? format(day, "yyyy-MM-dd") : "");
-                setOpen(false);
-              }}
-            />
-          </PopoverContent>
-        </Popover>
+        <DateInput
+          id="showing-date"
+          className="h-11"
+          value={date}
+          min={today}
+          disabled={disabled}
+          isDisabled={(d) => fullDates.includes(d) && d !== currentDate}
+          onChange={onDate}
+        />
         <p className="text-xs text-muted-foreground">You can schedule up to 3 showings per day.</p>
       </div>
       <ShowingSelect label="Time" value={time} onChange={onTime} disabled={disabled}>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><title>Confirm your new email</title></head>
+<body style="margin:0;padding:0;background:#F4F4F5">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">Confirm your new email address</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F4F4F5">
+<tr><td align="center" style="padding:32px 16px">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px">
+    <tr><td align="center" style="padding:0 0 20px">
+      <a href="https://jcmrealtygroup.com" target="_blank"><img src="https://jcmrealtygroup.com/brand/jcm-logo-horizontal.png" width="180" alt="JCM Realty Group" style="display:block;border:0;width:180px;height:auto"></a>
+    </td></tr>
+    <tr><td style="background:#ffffff;border:1px solid #E5E7EB;border-radius:16px;padding:36px 32px">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+        <tr><td style="padding:0 0 4px"><div style="width:40px;height:4px;border-radius:2px;background:#A57A4F"></div></td></tr>
+        <tr><td style="padding:16px 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:32px;font-weight:bold;color:#111111">Confirm your new email</td></tr>
+        <tr><td style="padding:0 0 24px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#374151">You asked to change the email of your JCM Realty Group account from {{ .Email }} to {{ .NewEmail }}. Confirm the change with the button below.</td></tr>
+        <tr><td align="center" style="padding:8px 0 24px">
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
+          <td align="center" bgcolor="#111111" style="border-radius:8px">
+            <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 32px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px">Confirm new email</a>
+          </td></tr></table>
+      </td></tr>
+      <tr><td style="padding:0 0 24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#6B7280">
+        If the button doesn't work, copy and paste this link into your browser:<br>
+        <a href="{{ .ConfirmationURL }}" style="color:#A57A4F;word-break:break-all">{{ .ConfirmationURL }}</a>
+      </td></tr>
+        <tr><td style="padding:16px 0 0;border-top:1px solid #E5E7EB;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#6B7280">If you didn't ask for this change, contact us right away.</td></tr>
+      </table>
+    </td></tr>
+    <tr><td align="center" style="padding:24px 16px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#6B7280">
+      JCM Realty Group · Massachusetts apartment rentals<br>
+      <a href="https://jcmrealtygroup.com" style="color:#6B7280">jcmrealtygroup.com</a> · <a href="https://jcmrealtygroup.com/apartments" style="color:#6B7280">Browse apartments</a><br>
+      This is an automatic message, please don't reply to it.
+    </td></tr>
+  </table>
+</td></tr></table>
+</body></html>

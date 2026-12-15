@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type ComponentType } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
@@ -193,7 +194,7 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
       <Section title="Unit Details" icon={Ruler}><TextField name="bathrooms" label="Bathrooms" placeholder="1.5" maxLength={50} /><TextField name="square_feet" label="Square feet" numeric required /><TextField name="virtual_tour_url" label="Virtual tour URL" maxLength={2048} /></Section>
       <Section title="Pricing & Lease" icon={DollarSign}>
         <TextField name="rent" label="Rent (USD)" numeric required /><TextField name="deposit" label="Deposit (USD)" numeric required />
-        <FieldShell name="available_date" label="Available date" required><Controller name="available_date" control={control} render={({ field }) => <Popover open={dateOpen} onOpenChange={setDateOpen}><PopoverTrigger asChild><Button type="button" variant="outline" id="available_date" ref={field.ref} onBlur={field.onBlur} aria-required="true" aria-invalid={Boolean(errors.available_date)} aria-describedby={errors.available_date ? "available_date-error" : undefined} className="auth-input justify-start font-normal"><CalendarIcon />{field.value ? format(parseISO(field.value), "MMM d, yyyy") : "Select a date"}</Button></PopoverTrigger><PopoverContent align="start" className="w-auto p-0"><Calendar mode="single" selected={field.value ? parseISO(field.value) : undefined} {...(field.value ? { defaultMonth: parseISO(field.value) } : {})} onSelect={(date) => { field.onChange(date ? format(date, "yyyy-MM-dd") : ""); setDateOpen(false); }} autoFocus className="pointer-events-auto p-3" /></PopoverContent></Popover>} /></FieldShell>
+        <FieldShell name="available_date" label="Available date" required><Controller name="available_date" control={control} render={({ field }) => <DateInput id="available_date" className="h-11" buttonRef={field.ref} onBlur={field.onBlur} required invalid={Boolean(errors.available_date)} aria-describedby={errors.available_date ? "available_date-error" : undefined} value={field.value ?? ""} onChange={(v) => field.onChange(v)} />} /></FieldShell>
         <SelectField name="lease_term_id" label="Lease term" items={optionsFor("lease_term")} />
       </Section>
       <Section title="Amenities & Features" icon={Sparkles}>

@@ -99,12 +99,28 @@ export const deleteAccessRole = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Quienes tienen el rol: al borrarlo pasan a ser clientes, y se quedan como clientes de
+    // la compañía para que sigan apareciendo en Users y se les pueda asignar otro rol.
+    const company = context.scope.companyId;
+    const holders = company
+      ? await supabaseAdmin
+          .from("company_members")
+          .select("user_id")
+          .eq("company_id", company)
+          .eq("role", data.slug)
+      : { data: [] as { user_id: string }[] };
     const result = await supabaseAdmin.rpc("manage_access", {
       p_actor: context.userId,
       p_action: "delete_role",
       p_data: { ...data, company: context.scope.companyId },
     });
     if (result.error) throw new Error(result.error.message);
+    const ids = (holders.data ?? []).map((h) => h.user_id);
+    if (company && ids.length)
+      await supabaseAdmin.from("company_clients").upsert(
+        ids.map((client_id) => ({ company_id: company, client_id })),
+        { onConflict: "company_id,client_id", ignoreDuplicates: true },
+      );
     return result.data;
   });
 export const saveAccessUser = createServerFn({ method: "POST" })

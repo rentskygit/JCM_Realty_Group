@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { DateInput } from "@/components/ui/date-input";
 import PhoneInput from "react-phone-number-input";
 import { format, parseISO } from "date-fns";
-import { CalendarDays, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +16,6 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { optionEntries, type AppFieldDef, type AppData } from "@/lib/forms/application-schema";
 import { localToday } from "@/lib/application-validation";
 
@@ -81,10 +81,8 @@ function DateField({
   onChange: (v: unknown) => void;
   invalid: boolean;
 }) {
-  const [open, setOpen] = useState(false);
   const date = typeof value === "string" && value ? parseISO(value) : undefined;
   const valid = date && !Number.isNaN(date.getTime()) ? date : undefined;
-  const today = parseISO(localToday());
   const label = valid ? format(valid, "MM/dd/yyyy") : "MM/DD/YYYY";
   if (locked)
     return (
@@ -98,35 +96,16 @@ function DateField({
       </div>
     );
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          aria-invalid={invalid}
-          aria-describedby={`${id}-hint`}
-          className="h-12 w-full justify-between font-normal"
-        >
-          <span>{label}</span>
-          <CalendarDays className="size-4 text-muted-foreground" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-0">
-        <Calendar
-          mode="single"
-          captionLayout="dropdown"
-          startMonth={new Date(1900, 0)}
-          endMonth={maxToday ? today : new Date(today.getFullYear() + 5, 11)}
-          {...(valid ? { selected: valid, defaultMonth: valid } : {})}
-          disabled={maxToday ? { after: today } : undefined}
-          onSelect={(d) => {
-            onChange(d ? localToday(d) : "");
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <DateInput
+      id={id}
+      className="h-12"
+      value={typeof value === "string" ? value : ""}
+      max={maxToday ? localToday() : undefined}
+      placeholder="MM/DD/YYYY"
+      invalid={invalid}
+      aria-describedby={`${id}-hint`}
+      onChange={(v) => onChange(v)}
+    />
   );
 }
 
