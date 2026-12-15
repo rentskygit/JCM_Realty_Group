@@ -149,12 +149,29 @@ export async function accessUsers(scope: CompanyScope) {
           )
         ).map((row) => row.user_id),
       );
-  const visible = clientIds
-    ? new Set([
-        ...staff.map((row) => row.user_id),
-        ...clientIds.filter((id) => !elsewhere.has(id) && !superIds.has(id)),
-      ])
-    : null;
+  // JCM es la compañía operadora: ve a TODOS los clientes (de cualquier compañía o sin
+  // compañía, por ejemplo quien quedó como cliente al borrar un rol). Las compañías socias
+  // siguen viendo solo a los suyos.
+  const operator =
+    !all && scope.companyId
+      ? Boolean(
+          (
+            await supabaseAdmin
+              .from("companies")
+              .select("is_operator")
+              .eq("id", scope.companyId)
+              .maybeSingle()
+          ).data?.is_operator,
+        )
+      : false;
+  const visible = operator
+    ? null
+    : clientIds
+      ? new Set([
+          ...staff.map((row) => row.user_id),
+          ...clientIds.filter((id) => !elsewhere.has(id) && !superIds.has(id)),
+        ])
+      : null;
   const [profiles, overrides] = await Promise.all([
     allRows((s, e) =>
       supabaseAdmin
@@ -172,7 +189,14 @@ export async function accessUsers(scope: CompanyScope) {
         .range(s, e),
     ),
   ]);
-  const shown = profiles.filter((p) => (visible ? visible.has(p.id) : true));
+  const shown = profiles.filter((p) =>
+    visible
+      ? visible.has(p.id)
+      : operator
+        ? // JCM: su personal y todos los clientes (no el personal de otras compañías)
+          staffOf.has(p.id) || (!elsewhere.has(p.id) && !superIds.has(p.id))
+        : true,
+  );
   // "All companies": clients show the companies they belong to.
   const clientCompanies = await clientCompanyNames(
     scope,

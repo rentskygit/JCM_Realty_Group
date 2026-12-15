@@ -162,6 +162,22 @@ export const saveAccessUser = createServerFn({ method: "POST" })
       company: context.scope.companyId,
       created: creating,
     };
+    // JCM (la compañía operadora) puede editar a cualquier cliente: si la persona no pertenece
+    // a ninguna compañía (por ejemplo, quedó como cliente al borrar un rol), se vincula a JCM.
+    const company = context.scope.companyId;
+    if (!creating && id && company) {
+      const [op, membership] = await Promise.all([
+        supabaseAdmin.from("companies").select("is_operator").eq("id", company).maybeSingle(),
+        supabaseAdmin.from("company_members").select("company_id").eq("user_id", id).limit(1),
+      ]);
+      if (op.data?.is_operator && !(membership.data ?? []).length)
+        await supabaseAdmin
+          .from("company_clients")
+          .upsert([{ company_id: company, client_id: id }], {
+            onConflict: "company_id,client_id",
+            ignoreDuplicates: true,
+          });
+    }
     const validation = await supabaseAdmin.rpc("manage_access", {
       p_actor: context.userId,
       p_action: "validate_user",
