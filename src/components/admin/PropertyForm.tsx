@@ -3,7 +3,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
-import { FormProvider, useForm, useFormContext, Controller } from "react-hook-form";
+import { FormProvider, useForm, useFormContext, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format, parseISO } from "date-fns";
 import { ArrowLeft, House, Ruler, DollarSign, Sparkles, PawPrint, ShieldCheck, FileText, CircleCheck, LockKeyhole, Check, CalendarIcon, Pencil, LoaderCircle } from "lucide-react";
@@ -66,7 +66,7 @@ function SelectField({ name, label, items, required }: { name: StringField; labe
 }
 function BooleanControl({ name, label }: { name: BooleanField; label: string }) {
   const { control } = useFormContext<PropertyFormValues>();
-  return <Controller control={control} name={name} render={({ field }) => <div className="flex min-h-10 items-center gap-3"><Checkbox id={name} ref={field.ref} checked={field.value} onCheckedChange={(value) => field.onChange(value === true)} onBlur={field.onBlur} /><Label htmlFor={name} className="text-sm leading-5">{label}</Label></div>} />;
+  return <Controller control={control} name={name} render={({ field }) => <div className="flex min-h-10 items-center gap-3"><Checkbox id={name} ref={field.ref} checked={field.value === true} onCheckedChange={(value) => field.onChange(value === true)} onBlur={field.onBlur} /><Label htmlFor={name} className="text-sm leading-5">{label}</Label></div>} />;
 }
 function Section({ title, icon: Icon, children }: { title: string; icon: ComponentType<{ className?: string }>; children: ReactNode }) {
   return <section className="mb-6 rounded-lg border border-border bg-card p-4 sm:p-6"><h2 className="mb-4 flex items-center gap-3 border-b border-border pb-3 text-lg font-bold"><Icon className="size-5 shrink-0 text-copper" />{title}</h2><div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div></section>;
@@ -107,10 +107,11 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
   const [dateOpen, setDateOpen] = useState(false);
   const [slugOpen, setSlugOpen] = useState(false);
   const { register, control, watch, setValue, handleSubmit, formState: { isSubmitting, errors } } = methods;
-  const smallDogs = watch("allow_small_dogs");
-  const petFriendly = watch("pet_friendly");
-  const address = watch("address");
-  const slug = watch("slug");
+  // useWatch (y no watch): vuelve a dibujar el formulario siempre que cambian estos campos
+  const smallDogs = useWatch({ control, name: "allow_small_dogs" }) === true;
+  const petFriendly = useWatch({ control, name: "pet_friendly" }) === true;
+  const address = useWatch({ control, name: "address" }) ?? "";
+  const slug = useWatch({ control, name: "slug" }) ?? "";
   const optionsFor = (group: string) => data.options.filter((option) => option.group_name === group && (option.is_active || Object.values(data.initial ?? {}).some((value) => value === option.id || (Array.isArray(value) && value.includes(option.id)))));
   const rentalOf = useServerFn(getPropertyRental);
   // Alerta: la propiedad está rentada por un cliente y se le quiere cambiar el estado.
