@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ReactNode, type ComponentType, type FormEvent, type KeyboardEvent, type FocusEvent } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,7 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PropertyImages } from "@/components/admin/PropertyImages";
-import { applyPropertyImages } from "@/lib/property-images.functions";
+import { applyPropertyImages, setPropertyImageOrder } from "@/lib/property-images.functions";
 import { uploadPropertyImages } from "@/lib/property-image-upload";
 import { validateImageBatch, type PendingImage, type ImageChanges } from "@/lib/property-images";
 
@@ -48,7 +48,16 @@ function FieldShell({ name, label, required, privateNote, children }: { name: ke
 }
 function TextField({ name, label, required, numeric, maxLength, rows, placeholder, privateNote }: { name: StringField | NumberField; label: string; required?: boolean; numeric?: boolean; maxLength?: number; rows?: number; placeholder?: string; privateNote?: boolean }) {
   const { register, formState: { errors } } = useFormContext<PropertyFormValues>();
-  const props = { ...register(name, numeric ? { valueAsNumber: true } : {}), id: name, "aria-required": Boolean(required), "aria-invalid": Boolean(errors[name]), "aria-describedby": errors[name] ? `${name}-error` : undefined, maxLength, placeholder };
+  const registered = register(name, numeric ? { valueAsNumber: true } : {});
+  // Números: sin ceros a la izquierda ("03" → "3") y nunca negativos
+  const cleanNumber = (event: FormEvent<HTMLInputElement>) => {
+    const el = event.currentTarget;
+    let v = el.value;
+    if (v.includes("-")) v = v.replace(/-/g, "");
+    if (/^0+\d/.test(v)) v = v.replace(/^0+(?=\d)/, "");
+    if (v !== el.value) el.value = v;
+  };
+  const props = { ...registered, ...(numeric ? { onInput: cleanNumber, onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => { if (e.key === "-" || e.key === "e" || e.key === "E" || e.key === "+") e.preventDefault(); }, onFocus: (e: FocusEvent<HTMLInputElement>) => { if (e.currentTarget.value === "0") e.currentTarget.select(); } } : {}), id: name, "aria-required": Boolean(required), "aria-invalid": Boolean(errors[name]), "aria-describedby": errors[name] ? `${name}-error` : undefined, maxLength, placeholder };
   return <FieldShell name={name} label={label} required={Boolean(required)} privateNote={Boolean(privateNote)}>{rows ? <Textarea {...props} rows={rows} className="min-h-0 bg-background p-3 focus-visible:border-copper focus-visible:ring-copper/20" /> : <Input {...props} type={numeric ? "number" : name === "virtual_tour_url" ? "url" : "text"} step={name === "rent" || name === "deposit" ? "0.01" : numeric ? "1" : undefined} min={numeric ? 0 : undefined} inputMode={name === "zip_code" ? "numeric" : numeric ? "decimal" : "text"} className="auth-input" />}</FieldShell>;
 }
 function SelectField({ name, label, items, required }: { name: StringField; label: string; items: { id: string; name: string }[]; required?: boolean }) {
@@ -77,6 +86,7 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
   const queryClient = useQueryClient();
   const save = useServerFn(savePropertyForm);
   const applyImages = useServerFn(applyPropertyImages);
+  const saveImageOrder = useServerFn(setPropertyImageOrder);
   const [savedId, setSavedId] = useState(id);
   // Super Admin in "All companies" chooses the owner company of a new property.
   const [companyId, setCompanyId] = useState<string | null>(data.companyId);
@@ -84,6 +94,11 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
   const categories = data.categories;
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [deletedImages, setDeletedImages] = useState<string[]>([]);
+  // Orden de las fotos (la primera es la portada): existentes por su orden guardado, luego las nuevas
+  const initialOrder = [...data.images]
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || (a.sort_order ?? 9999) - (b.sort_order ?? 9999))
+    .map((image) => image.id);
+  const [imageOrder, setImageOrder] = useState<string[]>(initialOrder);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const stagedUploads = useRef<ImageChanges["uploads"] | null>(null);
   const previews = useRef(pendingImages);
@@ -93,6 +108,7 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
   const [slugOpen, setSlugOpen] = useState(false);
   const { register, control, watch, setValue, handleSubmit, formState: { isSubmitting, errors } } = methods;
   const smallDogs = watch("allow_small_dogs");
+  const petFriendly = watch("pet_friendly");
   const address = watch("address");
   const slug = watch("slug");
   const optionsFor = (group: string) => data.options.filter((option) => option.group_name === group && (option.is_active || Object.values(data.initial ?? {}).some((value) => value === option.id || (Array.isArray(value) && value.includes(option.id)))));
@@ -116,6 +132,8 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
     await persist(values, false);
   }, (invalid) => { toast.error("Please check the highlighted fields."); if (invalid.slug) setSlugOpen(true); });
   async function persist(values: PropertyFormValues, releaseRental: boolean) {
+    // Sin mascotas: no se guarda el resto de la política de mascotas
+    if (!values.pet_friendly) values = { ...values, max_pets: 0, allow_cats: false, allow_small_dogs: false, small_dog_max_weight: 0, allow_large_dogs: false };
     if (data.companies.length && !companyId) { toast.error("Select the company that owns this property."); return; }
     let propertyId = savedId;
     let detailsSaved = false;
@@ -134,6 +152,15 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
         const result = await applyImages({ data: { propertyId, deleteIds: deletedImages, uploads } });
         if (result.cleanupFailed) toast.warning("Images saved, but some unused photo files could not be removed.");
         stagedUploads.current = null;
+        // Las fotos nuevas se identifican por su ruta (mismo orden en que se subieron)
+        const pathOf = new Map(pendingImages.map((image, i) => [image.id, uploads[i]?.path]));
+        const order = imageOrder.filter((key) => !deletedImages.includes(key)).flatMap((key) => {
+          const path = pathOf.get(key);
+          return path ? [{ path }] : data.images.some((image) => image.id === key) ? [{ id: key }] : [];
+        });
+        await saveImageOrder({ data: { propertyId, order } });
+      } else if (imageOrder.join() !== initialOrder.join()) {
+        await saveImageOrder({ data: { propertyId, order: imageOrder.map((id) => ({ id })) } });
       }
     } catch (error) {
       if (error instanceof Error && error.message === "RENTAL_LINKED") {
@@ -204,14 +231,18 @@ function PropertyEditor({ id, data }: { id: string | null; data: FormData }) {
         <MultipleOptions name="amenities" label="Other amenities" options={optionsFor("amenity")} /><MultipleOptions name="utilities" label="Utilities included" options={optionsFor("utility")} />
       </Section>
       <Section title="Pet Policy" icon={PawPrint}>
-        <BooleanControl name="pet_friendly" label="Pet friendly" /><TextField name="max_pets" label="Max pets" numeric />
-        <BooleanControl name="allow_cats" label="Allow cats" /><BooleanControl name="allow_small_dogs" label="Allow small dogs" />
-        {smallDogs && <TextField name="small_dog_max_weight" label="Small dog max weight (lb)" numeric />}
-        <BooleanControl name="allow_large_dogs" label="Allow large dogs" />
+        <BooleanControl name="pet_friendly" label="Pet friendly" />
+        {/* El resto de la política de mascotas solo aplica si la propiedad acepta mascotas */}
+        {petFriendly ? <>
+          <TextField name="max_pets" label="Max pets" numeric />
+          <BooleanControl name="allow_cats" label="Allow cats" /><BooleanControl name="allow_small_dogs" label="Allow small dogs" />
+          {smallDogs && <TextField name="small_dog_max_weight" label="Small dog max weight (lb)" numeric />}
+          <BooleanControl name="allow_large_dogs" label="Allow large dogs" />
+        </> : <p className="self-center text-sm text-muted-foreground">No pets allowed. Check "Pet friendly" to set the pet policy.</p>}
       </Section>
       <Section title="Screening" icon={ShieldCheck}><TextField name="income_to_rent_ratio" label="Income to rent ratio" numeric /><BooleanControl name="allow_eviction_older_than_5_years" label="Allow eviction older than 5 years" /></Section>
       <Section title="Content" icon={FileText}><div className="md:col-span-2"><TextField name="description" label="Description" rows={6} maxLength={20000} /></div><TextField name="restrictions" label="Restrictions" rows={3} maxLength={10000} placeholder="Public — visible to clients" /><TextField name="internal_restrictions" label="Internal restrictions" rows={3} maxLength={10000} placeholder="Private — admin only" privateNote /></Section>
-      <PropertyImages existing={data.images} deleted={deletedImages} pending={pendingImages} onDeleted={setDeletedImages} onPending={setPendingImages} progress={uploadProgress} disabled={isSubmitting || stagedUploads.current !== null} />
+      <PropertyImages existing={data.images} deleted={deletedImages} pending={pendingImages} order={imageOrder} onOrder={setImageOrder} onDeleted={setDeletedImages} onPending={(next) => { setPendingImages(next); setImageOrder((order) => [...order.filter((key) => data.images.some((image) => image.id === key) || next.some((image) => image.id === key)), ...next.filter((image) => !order.includes(image.id)).map((image) => image.id)]); }} progress={uploadProgress} disabled={isSubmitting || stagedUploads.current !== null} />
       <Section title="Status" icon={CircleCheck}><SelectField name="status" label="Status" items={[{ id: "active", name: "Active" }, { id: "inactive", name: "Inactive" }, { id: "rented", name: "Rented" }, { id: "to_edit", name: "To edit (hidden)" }]} required /></Section>
       </fieldset>
       <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-3 border-t border-border bg-background px-3 py-4 sm:px-6"><Button type="button" variant="outline" disabled={isSubmitting} onClick={() => void navigate({ to: "/admin/properties", search: {} })}>Cancel</Button><Button type="submit" disabled={isSubmitting}>{isSubmitting ? <LoaderCircle className="animate-spin" /> : <Check />}{isSubmitting ? "Saving…" : "Save property"}</Button></div>

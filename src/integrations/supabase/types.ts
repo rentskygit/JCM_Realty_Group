@@ -875,6 +875,12 @@ export type Database = {
           },
         ]
       }
+      company_module_settings: {
+        Row: { company_id: string; enabled: boolean; module_key: string; updated_at: string }
+        Insert: { company_id: string; enabled: boolean; module_key: string; updated_at?: string }
+        Update: { company_id?: string; enabled?: boolean; module_key?: string; updated_at?: string }
+        Relationships: []
+      }
       company_members: {
         Row: {
           company_id: string
@@ -2045,6 +2051,7 @@ export type Database = {
         Returns: boolean
       }
       has_module: { Args: { _module: string; _uid: string }; Returns: boolean }
+      company_api_enabled: { Args: { _company: string }; Returns: boolean }
       phone_login_emails: { Args: { p_phone: string }; Returns: string[] }
       scoped_applications: {
         Args: { p_company: string | null; p_search?: string | null }

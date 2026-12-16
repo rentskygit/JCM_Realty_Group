@@ -70,6 +70,8 @@ export function DateInput({
 
   return (
     <Popover
+      // "modal": así también funciona dentro de ventanas (Dialog), que si no bloquean el calendario
+      modal
       open={open}
       onOpenChange={(next) => {
         setOpen(next);

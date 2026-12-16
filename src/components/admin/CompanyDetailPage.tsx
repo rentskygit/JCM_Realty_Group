@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
+  LayoutGrid,
   ArrowLeft,
   Crown,
   Globe,
@@ -23,7 +25,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getCompanyDetail, listCompanies } from "@/lib/companies.functions";
+import {
+  getCompanyDetail,
+  listCompanies,
+  listCompanyModules,
+  saveCompanyModules,
+} from "@/lib/companies.functions";
+import { Checkbox } from "@/components/ui/checkbox";
+import { groupModules } from "@/lib/company-modules";
 import { COMPANY_TYPES } from "@/lib/company-form";
 import { formatPhone } from "@/lib/phone";
 import { useSwitchCompany } from "@/hooks/useCompany";
@@ -203,6 +212,8 @@ export function CompanyDetailPage({ id }: { id: string }) {
         </Panel>
       </div>
 
+      <CompanyModulesPanel companyId={id} />
+
       <Panel title={`Team (${members.length})`}>
         {members.length ? (
           <div className="overflow-x-auto">
@@ -289,5 +300,131 @@ function BackLink() {
         <ArrowLeft /> Back to companies
       </Link>
     </Button>
+  );
+}
+
+// Módulos que puede usar la compañía, agrupados por sección del menú (solo Super Admin).
+function CompanyModulesPanel({ companyId }: { companyId: string }) {
+  const load = useServerFn(listCompanyModules);
+  const save = useServerFn(saveCompanyModules);
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: ["companies", "modules", companyId],
+    queryFn: () => load({ data: { companyId } }),
+  });
+  const [draft, setDraft] = useState<Record<string, boolean> | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (query.isPending)
+    return (
+      <Panel title="Modules">
+        <p className="text-sm text-muted-foreground">Loading modules…</p>
+      </Panel>
+    );
+  if (query.isError || !query.data)
+    return (
+      <Panel title="Modules">
+        <p className="text-sm text-destructive">Couldn't load the modules.</p>
+      </Panel>
+    );
+  const current = (key: string, fallback: boolean) => draft?.[key] ?? fallback;
+  const changed =
+    draft !== null &&
+    query.data.modules.some((m) => draft[m.key] !== undefined && draft[m.key] !== m.enabled);
+  return (
+    <Panel
+      title="Modules"
+      action={
+        <div className="flex gap-2">
+          {changed && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={saving}
+              onClick={() => setDraft(null)}
+            >
+              Cancel
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            disabled={!changed || saving}
+            onClick={async () => {
+              setSaving(true);
+              try {
+                await save({
+                  data: {
+                    companyId,
+                    modules: query.data.modules.map((m) => ({
+                      key: m.key,
+                      enabled: current(m.key, m.enabled),
+                    })),
+                  },
+                });
+                toast.success("Modules saved. The team will see the change when they reload.");
+                setDraft(null);
+                await queryClient.invalidateQueries({
+                  queryKey: ["companies", "modules", companyId],
+                });
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Couldn't save the modules.");
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            {saving ? "Saving…" : "Save modules"}
+          </Button>
+        </div>
+      }
+    >
+      <p className="mb-4 flex items-start gap-2 text-sm text-muted-foreground">
+        <LayoutGrid className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        Choose which modules this company can use. The owner and Admins get every enabled module;
+        other roles get the ones assigned in Roles &amp; Permissions.
+      </p>
+      {query.data.setupMissing && (
+        <p className="mb-4 rounded-md border border-warning-border bg-warning px-3 py-2 text-sm text-warning-foreground">
+          Run the SQL of step 38 to be able to change the modules.
+        </p>
+      )}
+      {query.data.suspended && (
+        <p className="mb-4 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          This company is suspended: its team can't use any module (or the API) until you activate
+          it.
+        </p>
+      )}
+      <div className="grid gap-5 md:grid-cols-2">
+        {groupModules(query.data.modules).map((group) => (
+          <fieldset key={group.title} className="min-w-0 rounded-lg border border-border p-4">
+            <legend className="px-1 text-sm font-semibold">{group.title}</legend>
+            <ul className="space-y-3">
+              {group.modules.map((m) => {
+                const on = current(m.key, m.enabled);
+                return (
+                  <li key={m.key} className="flex items-start gap-3">
+                    <Checkbox
+                      id={`module-${m.key}`}
+                      checked={on}
+                      onCheckedChange={(v) =>
+                        setDraft((d) => ({ ...(d ?? {}), [m.key]: v === true }))
+                      }
+                      className="mt-0.5"
+                    />
+                    <label htmlFor={`module-${m.key}`} className="min-w-0 cursor-pointer text-sm">
+                      <span className="font-medium">{m.name}</span>
+                      {m.description && (
+                        <span className="block text-xs text-muted-foreground">{m.description}</span>
+                      )}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        ))}
+      </div>
+    </Panel>
   );
 }

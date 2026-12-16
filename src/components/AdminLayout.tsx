@@ -152,7 +152,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const company = useCompanyContext();
   const allowed = (item: NavItem) =>
     item.to === "/admin/api"
-      ? superAdmin || company.data?.isOwner === true
+      ? superAdmin || company.data?.apiEnabled === true
       : !item.to.startsWith("/admin/") ||
         superAdmin ||
         (!platformOnly.has(item.to) && modules.includes(item.to.slice(7).replace(/-/g, "_")));

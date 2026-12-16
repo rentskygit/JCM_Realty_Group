@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requirePropertyAdmin } from "@/lib/admin.functions";
 import { imageChangesSchema, imageSignatureMatches, imageFileSchema, propertyMediaPathAllowed, type ImageChanges } from "@/lib/property-images";
 import { storageObjectPath } from "@/lib/admin-properties";
@@ -36,4 +37,48 @@ export const applyPropertyImages = createServerFn({ method: "POST" }).middleware
     if (!removable.size) return { cleanupFailed: false };
     const cleanup = await context.supabase.storage.from("property-media").remove([...removable]);
     return { cleanupFailed: Boolean(cleanup.error) };
+  });
+// Orden de las fotos: la primera es la portada (principal). Se guarda al guardar la propiedad.
+const imageOrderSchema = z.object({
+  propertyId: z.string().uuid(),
+  order: z
+    .array(
+      z.union([
+        z.object({ id: z.string().uuid() }),
+        z.object({ path: z.string().min(1).max(150) }),
+      ]),
+    )
+    .max(25),
+});
+export const setPropertyImageOrder = createServerFn({ method: "POST" })
+  .middleware([requirePropertyAdmin])
+  .inputValidator((input: unknown) => imageOrderSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { companyScope, assertPropertyInScope } = await import("@/lib/company-scope.server");
+    const scope = await companyScope(context.userId);
+    await assertPropertyInScope(scope, data.propertyId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const current = await supabaseAdmin
+      .from("property_images")
+      .select("id,image_path,sort_order")
+      .eq("property_id", data.propertyId)
+      .order("sort_order", { ascending: true, nullsFirst: false });
+    if (current.error) throw new Error("Couldn't save the photo order.");
+    const rows = current.data ?? [];
+    const ordered: string[] = [];
+    for (const item of data.order) {
+      const row = rows.find((r) => ("id" in item ? r.id === item.id : r.image_path === item.path));
+      if (row && !ordered.includes(row.id)) ordered.push(row.id);
+    }
+    // Las que no vinieron en la lista quedan al final, en su orden actual
+    for (const row of rows) if (!ordered.includes(row.id)) ordered.push(row.id);
+    for (const [index, id] of ordered.entries()) {
+      const result = await supabaseAdmin
+        .from("property_images")
+        .update({ sort_order: index, is_primary: index === 0 })
+        .eq("id", id)
+        .eq("property_id", data.propertyId);
+      if (result.error) throw new Error("Couldn't save the photo order.");
+    }
+    return { ok: true };
   });

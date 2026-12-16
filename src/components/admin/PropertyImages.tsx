@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { ImagePlus, X, Undo2, Upload } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, Star, Undo2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -7,14 +7,33 @@ import { resolveImageUrl } from "@/lib/properties";
 import { validateImageBatch, type PropertyImage, type PendingImage } from "@/lib/property-images";
 import { looksLikeImage, prepareImage } from "@/lib/image-convert";
 
-export function PropertyImages({ existing, deleted, pending, disabled, progress, onDeleted, onPending }: {
+export function PropertyImages({ existing, deleted, pending, order, disabled, progress, onDeleted, onPending, onOrder }: {
   existing: PropertyImage[]; deleted: string[]; pending: PendingImage[]; disabled: boolean;
+  /** Orden elegido (ids de fotos existentes y de fotos nuevas); la primera es la portada */
+  order: string[]; onOrder: (order: string[]) => void;
   progress: { current: number; total: number } | null;
   onDeleted: (ids: string[]) => void; onPending: (images: PendingImage[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+  type Item = { key: string; kind: "existing"; image: PropertyImage } | { key: string; kind: "pending"; image: PendingImage };
+  const items = useMemo<Item[]>(() => {
+    const all = new Map<string, Item>([
+      ...existing.map((image) => [image.id, { key: image.id, kind: "existing", image }] as [string, Item]),
+      ...pending.map((image) => [image.id, { key: image.id, kind: "pending", image }] as [string, Item]),
+    ]);
+    const keys = [...order.filter((k) => all.has(k)), ...[...all.keys()].filter((k) => !order.includes(k))];
+    return keys.map((k) => all.get(k)!);
+  }, [existing, pending, order]);
+  const coverKey = items.find((item) => !(item.kind === "existing" && deleted.includes(item.key)))?.key ?? null;
+  function move(key: string, to: number) {
+    const keys = items.map((item) => item.key).filter((k) => k !== key);
+    keys.splice(Math.max(0, Math.min(to, keys.length)), 0, key);
+    onOrder(keys);
+  }
   const count = existing.length - deleted.length + pending.length;
   // Acepta cualquier imagen: las que no son JPG/PNG/WEBP/GIF o pesan más de 5 MB se convierten a JPG.
   async function add(selected: File[]) {
@@ -44,13 +63,41 @@ export function PropertyImages({ existing, deleted, pending, disabled, progress,
     <div onDragOver={(event) => { event.preventDefault(); if (!disabled) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); void add(Array.from(event.dataTransfer.files)); }}>
       <Button type="button" variant="outline" disabled={disabled || preparing} onClick={() => input.current?.click()} className={`h-auto w-full flex-col gap-2 whitespace-normal border-2 border-dashed bg-background p-6 text-center hover:border-copper hover:bg-surface ${dragging ? "border-copper" : "border-input"}`}><Upload className="size-6 text-copper" /><span>{preparing ? "Preparing images…" : "Click to upload or drag & drop"}</span><span className="text-xs font-normal text-muted-foreground">Any image format (iPhone HEIC, JPG, PNG, WEBP, AVIF…) · large photos are resized automatically · up to 25 images</span></Button>
     </div>
-    {(existing.length > 0 || pending.length > 0) && <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
-      {existing.map((image, index) => { const marked = deleted.includes(image.id); return <div key={image.id} className={`group relative aspect-square overflow-hidden rounded-lg border hover:border-copper ${marked ? "border-destructive" : "border-border"}`}><img src={resolveImageUrl(image.image_path, "property-media") ?? ""} alt={`Property photo ${index + 1}`} className={`size-full object-cover ${marked ? "opacity-40" : ""}`} />{image.is_primary && <span className="absolute bottom-2 left-2 rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground">Primary</span>}{marked && <span className="absolute inset-x-0 top-1/2 text-center text-sm font-semibold text-destructive">Marked for removal</span>}<Button type="button" size="icon" variant={marked ? "outline" : "destructive"} className="absolute right-2 top-2 size-7 rounded-full" disabled={disabled} title={marked ? "Keep image" : "Remove image"} aria-label={`${marked ? "Keep" : "Remove"} existing photo ${index + 1}`} onClick={() => {
-        if (marked && count >= 25) { toast.error("Max 25 images total"); return; }
-        onDeleted(marked ? deleted.filter((id) => id !== image.id) : [...deleted, image.id]);
-      }}>{marked ? <Undo2 className="size-4" /> : <X className="size-4" />}</Button></div>; })}
-      {pending.map((image) => <div key={image.id} className="relative aspect-square overflow-hidden rounded-lg border border-border hover:border-copper"><img src={image.preview} alt={image.file.name} className="size-full object-cover" /><span className="absolute bottom-2 left-2 rounded-md bg-background px-2 py-1 text-xs">New</span><Button type="button" variant="destructive" size="icon" disabled={disabled} className="absolute right-2 top-2 size-7 rounded-full" title="Remove selected image" aria-label={`Remove ${image.file.name}`} onClick={() => { URL.revokeObjectURL(image.preview); onPending(pending.filter((item) => item.id !== image.id)); }}><X className="size-4" /></Button></div>)}
-    </div>}
+    {items.length > 0 && <>
+      <p className="mt-4 text-xs text-muted-foreground">Drag the photos (or use the arrows) to change their order. The first photo is the cover.</p>
+      <ol className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3" aria-label="Property photos in order">
+        {items.map((item, index) => {
+          const marked = item.kind === "existing" && deleted.includes(item.key);
+          const cover = item.key === coverKey;
+          const src = item.kind === "existing" ? resolveImageUrl(item.image.image_path, "property-media") ?? "" : item.image.preview;
+          const label = `photo ${index + 1}`;
+          return <li key={item.key}
+            draggable={!disabled}
+            onDragStart={(event) => { setDragKey(item.key); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.key); }}
+            onDragOver={(event) => { if (dragKey) { event.preventDefault(); setOverKey(item.key); } }}
+            onDragLeave={() => setOverKey((k) => (k === item.key ? null : k))}
+            onDrop={(event) => { if (!dragKey) return; event.preventDefault(); move(dragKey, index); setDragKey(null); setOverKey(null); }}
+            onDragEnd={() => { setDragKey(null); setOverKey(null); }}
+            className={`group relative aspect-square overflow-hidden rounded-lg border-2 bg-muted ${marked ? "border-destructive" : overKey === item.key && dragKey !== item.key ? "border-copper" : cover ? "border-primary" : "border-border"} ${dragKey === item.key ? "opacity-50" : ""} ${disabled ? "" : "cursor-grab active:cursor-grabbing"}`}>
+            <img src={src} alt={`Property ${label}`} draggable={false} className={`size-full object-cover ${marked ? "opacity-40" : ""}`} />
+            <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-background/90 px-1.5 py-0.5 text-xs font-medium"><GripVertical className="size-3" aria-hidden="true" />{index + 1}</span>
+            {cover && <span className="absolute bottom-2 left-2 rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground">Cover</span>}
+            {!cover && item.kind === "pending" && <span className="absolute bottom-2 left-2 rounded-md bg-background px-2 py-1 text-xs">New</span>}
+            {marked && <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-sm font-semibold text-destructive">Marked for removal</span>}
+            <Button type="button" size="icon" variant={marked ? "outline" : "destructive"} className="absolute right-2 top-2 size-7 rounded-full" disabled={disabled} title={marked ? "Keep image" : "Remove image"} aria-label={`${marked ? "Keep" : "Remove"} ${label}`} onClick={() => {
+              if (item.kind === "pending") { URL.revokeObjectURL(item.image.preview); onPending(pending.filter((x) => x.id !== item.key)); return; }
+              if (marked && count >= 25) { toast.error("Max 25 images total"); return; }
+              onDeleted(marked ? deleted.filter((id) => id !== item.key) : [...deleted, item.key]);
+            }}>{marked ? <Undo2 className="size-4" /> : <X className="size-4" />}</Button>
+            {!marked && <div className="absolute inset-x-1 bottom-1 flex justify-end gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+              <Button type="button" size="icon" variant="secondary" className="size-7" disabled={disabled || index === 0} aria-label={`Move ${label} left`} title="Move left" onClick={() => move(item.key, index - 1)}><ChevronLeft className="size-4" /></Button>
+              {!cover && <Button type="button" size="icon" variant="secondary" className="size-7" disabled={disabled} aria-label={`Make ${label} the cover`} title="Make cover" onClick={() => move(item.key, 0)}><Star className="size-4" /></Button>}
+              <Button type="button" size="icon" variant="secondary" className="size-7" disabled={disabled || index === items.length - 1} aria-label={`Move ${label} right`} title="Move right" onClick={() => move(item.key, index + 1)}><ChevronRight className="size-4" /></Button>
+            </div>}
+          </li>;
+        })}
+      </ol>
+    </>}
     {progress && <div className="mt-4 space-y-2" role="status"><p className="text-sm">Uploading {progress.current} of {progress.total}</p><Progress value={progress.current / progress.total * 100} aria-label="Image upload progress" /></div>}
   </section>;
 }

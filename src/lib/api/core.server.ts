@@ -156,6 +156,11 @@ export async function authenticate(request: Request) {
   const company = Array.isArray(row.company) ? row.company[0] : row.company;
   if (!company || company.status !== "active")
     throw new ApiError(403, "company_inactive", "The company of this API key is not active.");
+  {
+    const enabled = await supabaseAdmin.rpc("company_api_enabled", { _company: row.company_id });
+    if (!enabled.error && enabled.data !== true)
+      throw new ApiError(403, "api_disabled", "The API is not enabled for this company.");
+  }
   // El dueño actual de la compañía: la llave tiene exactamente sus permisos
   const owner = await supabaseAdmin
     .from("company_members")

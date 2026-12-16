@@ -542,7 +542,7 @@ function OwnerPicker({
       );
     return (
       <Badge variant="outline" className="text-muted-foreground">
-        {u.isOwner ? "Owner of" : "Member of"} {u.companyName}
+        {u.isOwner ? "Owner" : (u.roleName ?? "Member")} · {u.companyName}
       </Badge>
     );
   };
@@ -603,6 +603,12 @@ function OwnerPicker({
                       {u.email && (
                         <span className="block truncate text-xs text-muted-foreground">
                           {u.email}
+                        </span>
+                      )}
+                      {elsewhere && (
+                        <span className="block text-xs text-muted-foreground">
+                          Already works at <strong>{u.companyName}</strong> as{" "}
+                          <strong>{u.isOwner ? "Owner" : (u.roleName ?? "member")}</strong>.
                         </span>
                       )}
                     </span>

@@ -42,8 +42,13 @@ export function useSwitchCompany() {
       if (readSelectedCompany() === id) return;
       writeSelectedCompany(id);
       await queryClient.cancelQueries();
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "company-context" });
-      await router.invalidate();
+      // Se recarga la página completa al instante: así todos los módulos, filtros y formularios
+      // abiertos quedan con los datos de la compañía elegida.
+      // Si estaba dentro de un registro (p. ej. /admin/properties/<id>/edit), vuelve al listado,
+      // porque ese registro puede no pertenecer a la compañía nueva.
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      if (parts[0] === "admin" && parts.length > 2) window.location.assign(`/admin/${parts[1]}`);
+      else window.location.reload();
     },
     [queryClient, router],
   );

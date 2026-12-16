@@ -29,7 +29,15 @@ export const getCompanyContext = createServerFn({ method: "POST" })
         [])
       : [];
     const own = member.data?.status === "active" ? member.data.company : null;
+    const isOwner = member.data?.status === "active" && member.data.is_owner === true;
+    // API: solo el dueño, con la compañía activa y la API habilitada para ella
+    let apiEnabled = false;
+    if (isOwner && own && own.status === "active") {
+      const r = await supabaseAdmin.rpc("company_api_enabled", { _company: own.id });
+      apiEnabled = r.error ? true : r.data === true;
+    }
     return {
+      apiEnabled,
       platform,
       company: own ? { id: own.id, name: own.name, status: own.status } : null,
       role: member.data?.status === "active" ? member.data.role : null,
@@ -164,10 +172,14 @@ export const listOwnerCandidates = createServerFn({ method: "POST" })
       people.push(...page.data);
       if (page.data.length < 1000) break;
     }
-    const [supers, members] = await Promise.all([
+    const [supers, members, roleNames] = await Promise.all([
       db.from("user_roles").select("user_id").eq("role", "super_admin"),
       db.from("company_members").select("user_id,company_id,is_owner,role,company:companies(name)"),
+      db.from("company_roles").select("company_id,slug,name"),
     ]);
+    const roleName = new Map(
+      (roleNames.data ?? []).map((r) => [`${r.company_id}|${r.slug}`, r.name as string]),
+    );
     if (supers.error || members.error) throw new Error("Couldn't load users.");
     const excluded = new Set(supers.data.map((r) => r.user_id));
     const membership = new Map(members.data.map((m) => [m.user_id, m]));
@@ -183,6 +195,7 @@ export const listOwnerCandidates = createServerFn({ method: "POST" })
           companyName: m?.company?.name ?? null,
           isOwner: m?.is_owner ?? false,
           role: m?.role ?? null,
+          roleName: m ? (roleName.get(`${m.company_id}|${m.role}`) ?? m.role) : null,
         };
       });
   });
@@ -253,4 +266,90 @@ export const getCompanyDetail = createServerFn({ method: "POST" })
       })),
       properties: properties.data,
     };
+  });
+
+// ---------- Módulos habilitados por compañía (Super Admin) ----------
+export const listCompanyModules = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ companyId: z.string().uuid() }).parse(v))
+  .handler(async ({ context, data }) => {
+    const db = await requirePlatform(context.userId);
+    const { API_MODULE } = await import("@/lib/company-modules");
+    const [company, modules, settings] = await Promise.all([
+      db.from("companies").select("is_operator,status").eq("id", data.companyId).maybeSingle(),
+      db
+        .from("modules")
+        .select("key,name,description,partner_allowed,sort_order")
+        .eq("is_active", true)
+        .eq("platform_only", false)
+        .order("sort_order"),
+      db
+        .from("company_module_settings")
+        .select("module_key,enabled")
+        .eq("company_id", data.companyId),
+    ]);
+    if (!company.data) throw new Error("Company not found.");
+    if (modules.error) throw new Error("Couldn't load modules.");
+    const setting = new Map((settings.data ?? []).map((s) => [s.module_key, s.enabled]));
+    const operator = company.data.is_operator;
+    const list = [
+      ...(modules.data ?? []).map((m) => {
+        const defaultEnabled = operator || m.partner_allowed;
+        return {
+          key: m.key,
+          name: m.name,
+          description: m.description,
+          defaultEnabled,
+          enabled: setting.get(m.key) ?? defaultEnabled,
+        };
+      }),
+      { ...API_MODULE, defaultEnabled: true, enabled: setting.get("api") ?? true },
+    ];
+    return {
+      modules: list,
+      suspended: company.data.status === "suspended",
+      // Si la tabla aún no existe (falta el SQL del paso 38) se avisa en pantalla
+      setupMissing: Boolean(settings.error),
+    };
+  });
+
+export const saveCompanyModules = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) =>
+    z
+      .object({
+        companyId: z.string().uuid(),
+        modules: z
+          .array(z.object({ key: z.string().min(1).max(60), enabled: z.boolean() }))
+          .max(60),
+      })
+      .parse(v),
+  )
+  .handler(async ({ context, data }) => {
+    const db = await requirePlatform(context.userId);
+    const known = await db.from("modules").select("key").eq("platform_only", false);
+    const allowed = new Set([...(known.data ?? []).map((m) => m.key), "api"]);
+    const rows = data.modules
+      .filter((m) => allowed.has(m.key))
+      .map((m) => ({
+        company_id: data.companyId,
+        module_key: m.key,
+        enabled: m.enabled,
+        updated_at: new Date().toISOString(),
+      }));
+    const result = await db
+      .from("company_module_settings")
+      .upsert(rows, { onConflict: "company_id,module_key" });
+    if (result.error) throw new Error("Couldn't save the modules. Run the SQL of step 38 first.");
+    const { auditPlatform, companyScope } = await import("@/lib/company-scope.server");
+    await auditPlatform(
+      await companyScope(context.userId),
+      context.userId,
+      data.companyId,
+      "company.modules",
+      "company",
+      data.companyId,
+      { enabled: rows.filter((r) => r.enabled).map((r) => r.module_key) },
+    ).catch(() => undefined);
+    return { ok: true };
   });

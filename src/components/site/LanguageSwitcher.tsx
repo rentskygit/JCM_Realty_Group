@@ -126,7 +126,18 @@ function protectReactFromTranslator() {
   proto.__jcmPatched = true;
   const removeChild = proto.removeChild;
   proto.removeChild = function <T extends Node>(this: Node, child: T): T {
-    if (child.parentNode !== this) return child;
+    if (child.parentNode !== this) {
+      // React quita un texto que Google ya había reemplazado por su traducción: se quita también
+      // la traducción; si no, queda pegada y se ve duplicada (p. ej. en los selectores de filtros).
+      if (child.nodeType === 3) {
+        const font = replacedBy.get(child as unknown as Text);
+        if (font && font.parentNode === this) {
+          replacedBy.delete(child as unknown as Text);
+          removeChild.call(this, font);
+        }
+      }
+      return child;
+    }
     // Google pone su <font> antes del texto y luego quita el texto: se anota el reemplazo.
     if (activeLanguage && child.nodeType === 3) {
       const prev = child.previousSibling;

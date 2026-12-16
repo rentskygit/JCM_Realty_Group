@@ -35,6 +35,9 @@ async function apiAccess(userId: string) {
     .eq("company_id", scope.companyId)
     .maybeSingle();
   if (!member.data?.is_owner || member.data.status !== "active") denied();
+  // Compañía suspendida o con la API deshabilitada por el Super Admin
+  const enabled = await supabaseAdmin.rpc("company_api_enabled", { _company: scope.companyId });
+  if (!enabled.error && enabled.data !== true) denied();
   return { platform: false, companyId: scope.companyId };
 }
 
